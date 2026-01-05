@@ -54,7 +54,7 @@ class SocialApiService {
       // Web - use localhost or same origin
       return 'http://localhost:5000/api/social';
     } else if (defaultTargetPlatform == TargetPlatform.android) {
-      // Android Emulator - use ngrok URL from env
+      // Android Emulator - use URL from env
       return '${EnvConfig.BaseUrl}/api/social';
     } else if (defaultTargetPlatform == TargetPlatform.iOS) {
       // iOS Simulator
@@ -239,7 +239,7 @@ class SocialApiService {
       final token = await _getAuthToken();
       if (token == null) throw Exception('Not authenticated');
 
-      final postUrl = baseUrl.replaceAll('/social', '/posts/publish');
+      final postUrl = baseUrl.replaceAll('api/social', 'api/posts/publish');
       print('📡 Publishing to: $postUrl');
       
       final body = {
@@ -284,7 +284,7 @@ class SocialApiService {
       final token = await _getAuthToken();
       if (token == null) throw Exception('Not authenticated');
 
-      final dashboardUrl = baseUrl.replaceAll('/social', '/dashboard/stats');
+      final dashboardUrl = baseUrl.replaceAll('api/social', 'api/dashboard/stats');
       
       final response = await http.get(
         Uri.parse(dashboardUrl),
@@ -310,7 +310,7 @@ class SocialApiService {
       final token = await _getAuthToken();
       if (token == null) throw Exception('Not authenticated');
 
-      final postsUrl = baseUrl.replaceAll('/social', '/posts/scheduled');
+      final postsUrl = baseUrl.replaceAll('api/social', 'api/posts/scheduled');
       
       final response = await http.get(
         Uri.parse(postsUrl),
@@ -336,7 +336,7 @@ class SocialApiService {
       final token = await _getAuthToken();
       if (token == null) throw Exception('Not authenticated');
 
-      final activityUrl = baseUrl.replaceAll('/social', '/dashboard/activity?limit=$limit');
+      final activityUrl = baseUrl.replaceAll('api/social', 'api/dashboard/activity?limit=$limit');
       
       final response = await http.get(
         Uri.parse(activityUrl),
@@ -374,7 +374,7 @@ class SocialApiService {
         if (status != null && status != 'All') 'status': status,
       };
 
-      final uri = Uri.parse(baseUrl.replaceAll('/social', '/posts/by-date-range'))
+      final uri = Uri.parse(baseUrl.replaceAll('api/social', 'api/posts/by-date-range'))
           .replace(queryParameters: queryParams);
       
       final response = await http.get(
