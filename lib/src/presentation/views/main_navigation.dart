@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:social_stream_next/src/core/theme/app_colors.dart';
 import 'package:social_stream_next/src/data/providers/auth_provider.dart';
+import 'package:social_stream_next/src/data/providers/navigation_provider.dart';
 import 'package:social_stream_next/src/presentation/views/home/home_screen.dart';
 import 'package:social_stream_next/src/presentation/views/calendar/calendar_screen.dart';
 import 'package:social_stream_next/src/presentation/views/posts/add_post_screen.dart';
@@ -17,7 +18,6 @@ class MainNavigation extends ConsumerStatefulWidget {
 }
 
 class _MainNavigationState extends ConsumerState<MainNavigation> {
-  int _currentIndex = 0;
 
   final List<Widget> _screens = [
     const HomeScreen(),
@@ -31,6 +31,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
   Widget build(BuildContext context) {
     // Watch auth state - automatically navigate to login if user logs out
     final authState = ref.watch(authStateProvider);
+    final currentIndex = ref.watch(navigationIndexProvider);
     
     authState.whenData((user) {
       if (user == null) {
@@ -47,7 +48,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
     });
 
     return Scaffold(
-      body: _screens[_currentIndex],
+      body: _screens[currentIndex],
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           boxShadow: [
@@ -59,11 +60,9 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
           ],
         ),
         child: BottomNavigationBar(
-          currentIndex: _currentIndex,
+          currentIndex: currentIndex,
           onTap: (index) {
-            setState(() {
-              _currentIndex = index;
-            });
+            ref.read(navigationIndexProvider.notifier).setIndex(index);
           },
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.white,

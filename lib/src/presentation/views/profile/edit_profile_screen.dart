@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:social_stream_next/src/core/theme/app_colors.dart';
 import 'package:social_stream_next/src/data/services/cloudinary_service.dart';
@@ -160,18 +161,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 validator: (value) =>
                                     null, // No validation needed since it's read-only
                               ),
-                              const Gap(8),
-                              Padding(
-                                padding: const EdgeInsets.only(left: 4),
-                                child: Text(
+                                const Gap(8),
+                                Align(
+                                alignment: Alignment.centerLeft,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(left: 4),
+                                  child: Text(
                                   'Email cannot be changed',
+                                  textAlign: TextAlign.left,
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: Colors.grey[600],
                                     fontStyle: FontStyle.italic,
                                   ),
+                                  ),
                                 ),
-                              ),
+                                ),
                               const Gap(20),
                               _buildTextField(
                                 controller: _phoneController,
@@ -419,7 +424,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Widget _buildTextField({
     required TextEditingController controller,
     required String label,
-    required IconData icon,
+    IconData? icon,
     TextInputType? keyboardType,
     int maxLines = 1,
     bool enabled = true,
@@ -428,17 +433,18 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
+        if (maxLines == 1)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
             ),
           ),
-        ),
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
@@ -448,62 +454,87 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               width: 1,
             ),
           ),
-          child: TextFormField(
-            controller: controller,
-            keyboardType: keyboardType,
-            maxLines: maxLines,
-            enabled: enabled,
-            validator: validator,
-            style: TextStyle(
-              fontSize: 15,
-              color: enabled ? Colors.black87 : Colors.grey[600],
-            ),
-            decoration: InputDecoration(
-              hintText: 'Enter your $label',
-              hintStyle: TextStyle(
-                color: Colors.grey[400],
-                fontSize: 15,
-              ),
-              prefixIcon: Padding(
-                padding: const EdgeInsets.only(left: 12, right: 12),
-                child: Icon(icon, color: AppColors.brandBlue, size: 22),
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: AppColors.brandBlue,
-                  width: 2,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (maxLines > 1 && icon != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 16, top: 12, bottom: 8),
+                  child: Row(
+                    children: [
+                      Icon(icon, color: AppColors.brandBlue, size: 22),
+                      const Gap(8),
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              TextFormField(
+                controller: controller,
+                keyboardType: keyboardType,
+                maxLines: maxLines,
+                enabled: enabled,
+                validator: validator,
+                style: TextStyle(
+                  fontSize: 15,
+                  color: enabled ? Colors.black87 : Colors.grey[600],
+                ),
+                decoration: InputDecoration(
+                  hintText: maxLines == 1 ? 'Enter your $label' : 'Enter your bio...',
+                  hintStyle: TextStyle(
+                    color: Colors.grey[400],
+                    fontSize: 15,
+                  ),
+                  prefixIcon: (maxLines == 1 && icon != null) ? Padding(
+                    padding: const EdgeInsets.only(left: 12, right: 12),
+                    child: Icon(icon, color: AppColors.brandBlue, size: 22),
+                  ) : null,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: AppColors.brandBlue,
+                      width: 2,
+                    ),
+                  ),
+                  errorBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: Colors.red,
+                      width: 1,
+                    ),
+                  ),
+                  focusedErrorBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: Colors.red,
+                      width: 2,
+                    ),
+                  ),
+                  filled: true,
+                  fillColor: enabled ? Colors.white : Colors.grey[100],
+                  contentPadding: EdgeInsets.only(
+                    left: maxLines == 1 ? 16 : 16,
+                    right: 16,
+                    top: maxLines > 1 ? 0 : 18,
+                    bottom: maxLines > 1 ? 16 : 18,
+                  ),
                 ),
               ),
-              errorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: Colors.red,
-                  width: 1,
-                ),
-              ),
-              focusedErrorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: Colors.red,
-                  width: 2,
-                ),
-              ),
-              filled: true,
-              fillColor: enabled ? Colors.white : Colors.grey[100],
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: maxLines > 1 ? 16 : 18,
-              ),
-            ),
+            ],
           ),
         ),
       ],
@@ -511,38 +542,140 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   Future<void> _pickImageFromCamera() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(
-      source: ImageSource.camera,
-      maxWidth: 1024,
-      maxHeight: 1024,
-      imageQuality: 85,
-    );
+    // Request camera permission
+    final status = await Permission.camera.request();
+    
+    if (status.isGranted) {
+      final ImagePicker picker = ImagePicker();
+      final XFile? image = await picker.pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
 
-    if (image != null) {
-      final bytes = await image.readAsBytes();
-      setState(() {
-        _selectedImage = image;
-        _selectedImageBytes = bytes;
-      });
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        setState(() {
+          _selectedImage = image;
+          _selectedImageBytes = bytes;
+        });
+      }
+    } else if (status.isDenied) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Camera permission is required to take photos'),
+            action: SnackBarAction(
+              label: 'Settings',
+              onPressed: openAppSettings,
+            ),
+          ),
+        );
+      }
+    } else if (status.isPermanentlyDenied) {
+      if (mounted) {
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Permission Required'),
+            content: const Text(
+              'Camera access has been permanently denied. '
+              'Please enable it in your device settings.'
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  openAppSettings();
+                },
+                child: const Text('Open Settings'),
+              ),
+            ],
+          ),
+        );
+      }
     }
   }
 
   Future<void> _pickImageFromGallery() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1024,
-      maxHeight: 1024,
-      imageQuality: 85,
-    );
+    // Request permission for photos
+    final status = await Permission.photos.request();
+    
+    if (status.isGranted) {
+      final ImagePicker picker = ImagePicker();
+      final XFile? image = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
 
-    if (image != null) {
-      final bytes = await image.readAsBytes();
-      setState(() {
-        _selectedImage = image;
-        _selectedImageBytes = bytes;
-      });
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        setState(() {
+          _selectedImage = image;
+          _selectedImageBytes = bytes;
+        });
+      }
+    } else if (status.isDenied) {
+      // Show dialog to explain why permission is needed
+      if (mounted) {
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Permission Required'),
+            content: const Text(
+              'Photo library access is required to select profile pictures. '
+              'Please grant permission in your device settings.'
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  openAppSettings();
+                },
+                child: const Text('Open Settings'),
+              ),
+            ],
+          ),
+        );
+      }
+    } else if (status.isPermanentlyDenied) {
+      // Open app settings
+      if (mounted) {
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Permission Required'),
+            content: const Text(
+              'Photo library access has been permanently denied. '
+              'Please enable it in your device settings.'
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  openAppSettings();
+                },
+                child: const Text('Open Settings'),
+              ),
+            ],
+          ),
+        );
+      }
     }
   }
 

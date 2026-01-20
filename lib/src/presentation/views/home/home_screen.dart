@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:social_stream_next/src/core/theme/app_colors.dart';
 import 'package:social_stream_next/src/core/utils/timezone_helper.dart';
 import 'package:social_stream_next/src/data/services/social_api_service.dart';
 import 'package:social_stream_next/src/data/services/analytics_service.dart';
+import 'package:social_stream_next/src/data/providers/navigation_provider.dart';
 import 'package:social_stream_next/src/presentation/views/settings/connected_accounts_screen.dart';
 import 'package:social_stream_next/src/presentation/views/posts/add_post_screen.dart';
 import 'package:social_stream_next/src/presentation/views/analytics/analytics_screen.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   final SocialApiService _apiService = SocialApiService();
   final AnalyticsService _analyticsService = AnalyticsService();
   List<ConnectedAccount> _connectedAccounts = [];
@@ -78,22 +80,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _navigateToCreatePost() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const AddPostScreen()),
-    );
+    // Switch to the create post tab (index 2)
+    ref.read(navigationIndexProvider.notifier).setIndex(2);
   }
 
   void _navigateToCalendar() {
-    // Navigate to calendar tab (index 1 in main navigation)
-    // Since we're in the HomeScreen inside MainNavigation, we need to use a callback
-    // For now, we'll show a snackbar
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Tap the Calendar tab in the bottom navigation'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+    // Switch to the calendar tab (index 1)
+    ref.read(navigationIndexProvider.notifier).setIndex(1);
+  }
+
+  void _navigateToNotifications() {
+    // Switch to the notifications tab (index 3)
+    ref.read(navigationIndexProvider.notifier).setIndex(3);
   }
 
   void _showAnalytics() {
@@ -138,12 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-                actions: [
-                  IconButton(
-                    icon: const Icon(Icons.search, color: Colors.black87),
-                    onPressed: () {},
-                  ),
-                ],
+                
               ),
 
               // Content
@@ -180,6 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     _ScheduledPostsSection(
                       scheduledPosts: _scheduledPosts,
                       isLoading: _isLoading,
+                      onViewAll: _navigateToCalendar,
                     ),
                     const Gap(24),
 
@@ -194,6 +188,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     _NotificationsPreviewSection(
                       activities: _recentActivity,
                       isLoading: _isLoading,
+                      onViewAll: _navigateToNotifications,
                     ),
                     const Gap(20),
                   ]),
@@ -563,7 +558,7 @@ class _ConnectedAccountsPreview extends StatelessWidget {
                 ),
               ),
               TextButton(
-                onPressed: onViewAll,
+                onPressed: accounts.isEmpty ? null : onViewAll,
                 child: const Text('Manage'),
               ),
             ],
@@ -617,10 +612,12 @@ class _ConnectedAccountsPreview extends StatelessWidget {
 class _ScheduledPostsSection extends StatelessWidget {
   final List<Map<String, dynamic>> scheduledPosts;
   final bool isLoading;
+  final VoidCallback? onViewAll;
 
   const _ScheduledPostsSection({
     required this.scheduledPosts,
     required this.isLoading,
+    this.onViewAll,
   });
 
   String _formatScheduledTime(String? dateString) {
@@ -667,7 +664,7 @@ class _ScheduledPostsSection extends StatelessWidget {
               ),
             ),
             TextButton(
-              onPressed: () {},
+              onPressed: scheduledPosts.isEmpty ? null : onViewAll,
               child: const Text('View All'),
             ),
           ],
@@ -936,7 +933,7 @@ class _EngagementSection extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
@@ -952,7 +949,7 @@ class _EngagementSection extends StatelessWidget {
                       color: AppColors.brandBlue,
                     ),
                   ),
-                  const Gap(12),
+                  const Gap(3),
                   const Text(
                     'Analytics Overview',
                     style: TextStyle(
@@ -1384,10 +1381,12 @@ class _EngagementStat extends StatelessWidget {
 class _NotificationsPreviewSection extends StatelessWidget {
   final List<Map<String, dynamic>> activities;
   final bool isLoading;
+  final VoidCallback? onViewAll;
 
   const _NotificationsPreviewSection({
     required this.activities,
     required this.isLoading,
+    this.onViewAll,
   });
 
   String _formatActivityTime(String? dateString) {
@@ -1450,7 +1449,7 @@ class _NotificationsPreviewSection extends StatelessWidget {
               ),
             ),
             TextButton(
-              onPressed: () {},
+              onPressed: activities.isEmpty ? null : onViewAll,
               child: const Text('View All'),
             ),
           ],

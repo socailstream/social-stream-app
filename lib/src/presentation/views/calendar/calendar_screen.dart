@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:social_stream_next/src/core/theme/app_colors.dart';
 import 'package:social_stream_next/src/core/utils/timezone_helper.dart';
 import 'package:social_stream_next/src/data/services/social_api_service.dart';
+import 'package:social_stream_next/src/data/providers/navigation_provider.dart';
 import 'package:social_stream_next/src/presentation/views/posts/add_post_screen.dart';
 
-class CalendarScreen extends StatefulWidget {
+class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
 
   @override
-  State<CalendarScreen> createState() => _CalendarScreenState();
+  ConsumerState<CalendarScreen> createState() => _CalendarScreenState();
 }
 
-class _CalendarScreenState extends State<CalendarScreen> {
+class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   DateTime _selectedDate = TimezoneHelper.now();
   DateTime _focusedMonth = TimezoneHelper.now();
   String _selectedFilter = 'All';
@@ -184,114 +186,99 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ),
 
             // Calendar View
+            // Month Navigator
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.04),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.grey[100],
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: IconButton(
+                      icon: const Icon(Icons.chevron_left_rounded, size: 24),
+                      onPressed: () {
+                        setState(() {
+                          _focusedMonth = DateTime(
+                            _focusedMonth.year,
+                            _focusedMonth.month - 1,
+                          );
+                        });
+                        _loadPosts();
+                      },
+                    ),
+                  ),
+                  Text(
+                    '${_getMonthName(_focusedMonth.month)} ${_focusedMonth.year}',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.grey[100],
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: IconButton(
+                      icon: const Icon(Icons.chevron_right_rounded, size: 24),
+                      onPressed: () {
+                        setState(() {
+                          _focusedMonth = DateTime(
+                            _focusedMonth.year,
+                            _focusedMonth.month + 1,
+                          );
+                        });
+                        _loadPosts();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const Gap(16),
+
+            // Calendar Grid
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.04),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: _buildCalendarGrid(),
+            ),
+
+            const Gap(20),
+
+            // Selected Date Posts
             Expanded(
               child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    const Gap(16),
-                    // Month Navigator
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 16),
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.04),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              color: Colors.grey[100],
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: IconButton(
-                              icon: const Icon(Icons.chevron_left_rounded, size: 24),
-                              onPressed: () {
-                                setState(() {
-                                  _focusedMonth = DateTime(
-                                    _focusedMonth.year,
-                                    _focusedMonth.month - 1,
-                                  );
-                                });
-                                _loadPosts();
-                              },
-                            ),
-                          ),
-                          Text(
-                            '${_getMonthName(_focusedMonth.month)} ${_focusedMonth.year}',
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          Container(
-                            decoration: BoxDecoration(
-                              color: Colors.grey[100],
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: IconButton(
-                              icon: const Icon(Icons.chevron_right_rounded, size: 24),
-                              onPressed: () {
-                                setState(() {
-                                  _focusedMonth = DateTime(
-                                    _focusedMonth.year,
-                                    _focusedMonth.month + 1,
-                                  );
-                                });
-                                _loadPosts();
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const Gap(16),
-
-                    // Calendar Grid
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 16),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.04),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minWidth: MediaQuery.of(context).size.width - 32,
-                          ),
-                          child: _buildCalendarGrid(),
-                        ),
-                      ),
-                    ),
-
-                    const Gap(20),
-
-                    // Selected Date Posts
-                    _buildSelectedDatePosts(),
-
-                    const Gap(80),
-                  ],
-                ),
+                child: _buildSelectedDatePosts(),
               ),
             ),
           ],
@@ -300,12 +287,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       floatingActionButton: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            colors: [
-              AppColors.brandBlue,
-              const Color(0xFFB429F9),
-            ],
-          ),
+          color: AppColors.brandBlue,
           boxShadow: [
             BoxShadow(
               color: AppColors.brandBlue.withOpacity(0.4),
@@ -316,20 +298,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ),
         child: FloatingActionButton.extended(
           onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const AddPostScreen()),
-            ).then((_) => _loadPosts()); // Reload posts after returning
+            // Switch to the create post tab (index 2)
+            ref.read(navigationIndexProvider.notifier).setIndex(2);
           },
           backgroundColor: Colors.transparent,
           elevation: 0,
-          icon: const Icon(Icons.add_rounded, size: 24),
+          icon: const Icon(Icons.add_rounded, size: 24, color: Colors.white),
           label: const Text(
             'Create Post',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.3,
+              color: Colors.white,
             ),
           ),
         ),
@@ -365,7 +346,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ))
               .toList(),
         ),
-        const Gap(12),
+        const Gap(10),
         // Calendar days
         ...List.generate(
           ((daysInMonth + startWeekday) / 7).ceil(),

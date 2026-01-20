@@ -331,13 +331,14 @@ class _ConnectedAccountsScreenState extends State<ConnectedAccountsScreen> {
               )
             : const Text('Not connected'),
         trailing: SizedBox(
-          width: 100,
+          width: 90,
           child: isConnected
               ? OutlinedButton(
                   onPressed: () => _disconnectAccount(platform),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.red,
                     side: const BorderSide(color: Colors.red),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
                   child: const Text('Disconnect'),
                 )
@@ -346,6 +347,7 @@ class _ConnectedAccountsScreenState extends State<ConnectedAccountsScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: color,
                     foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
                   child: const Text('Connect'),
                 ),

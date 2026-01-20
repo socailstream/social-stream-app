@@ -1,24 +1,27 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:social_stream_next/src/core/theme/app_colors.dart';
 import 'package:social_stream_next/src/core/utils/timezone_helper.dart';
 import 'package:social_stream_next/src/core/config/env_config.dart';
 import 'package:social_stream_next/src/data/services/social_api_service.dart';
 import 'package:social_stream_next/src/data/services/cloudinary_service.dart';
+import 'package:social_stream_next/src/data/providers/navigation_provider.dart';
 import 'package:social_stream_next/src/presentation/views/main_navigation.dart';
 
-class AddPostScreen extends StatefulWidget {
+class AddPostScreen extends ConsumerStatefulWidget {
   const AddPostScreen({super.key});
 
   @override
-  State<AddPostScreen> createState() => _AddPostScreenState();
+  ConsumerState<AddPostScreen> createState() => _AddPostScreenState();
 }
 
-class _AddPostScreenState extends State<AddPostScreen> {
+class _AddPostScreenState extends ConsumerState<AddPostScreen> {
   final _captionController = TextEditingController();
   final ImagePicker _picker = ImagePicker();
   bool _schedulePost = false;
@@ -75,14 +78,21 @@ class _AddPostScreenState extends State<AddPostScreen> {
 
   Future<void> _selectImage() async {
     try {
-      final XFile? image = await _picker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1920,
-        maxHeight: 1080,
-        imageQuality: 85,
-      );
-      if (image != null) {
-        setState(() => _selectedMedia = image);
+      // Request permission for photos
+      final status = await Permission.photos.request();
+      
+      if (status.isGranted) {
+        final XFile? image = await _picker.pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 1920,
+          maxHeight: 1080,
+          imageQuality: 85,
+        );
+        if (image != null) {
+          setState(() => _selectedMedia = image);
+        }
+      } else {
+        _showPermissionError('Photo library access is required to select images.');
       }
     } catch (e) {
       _showError('Error selecting image: $e');
@@ -91,12 +101,19 @@ class _AddPostScreenState extends State<AddPostScreen> {
 
   Future<void> _selectVideo() async {
     try {
-      final XFile? video = await _picker.pickVideo(
-        source: ImageSource.gallery,
-        maxDuration: const Duration(minutes: 5),
-      );
-      if (video != null) {
-        setState(() => _selectedMedia = video);
+      // Request permission for videos
+      final status = await Permission.videos.request();
+      
+      if (status.isGranted) {
+        final XFile? video = await _picker.pickVideo(
+          source: ImageSource.gallery,
+          maxDuration: const Duration(minutes: 5),
+        );
+        if (video != null) {
+          setState(() => _selectedMedia = video);
+        }
+      } else {
+        _showPermissionError('Video library access is required to select videos.');
       }
     } catch (e) {
       _showError('Error selecting video: $e');
@@ -165,7 +182,10 @@ class _AddPostScreenState extends State<AddPostScreen> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.close, color: Colors.black87),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            // Go back to home tab (index 0)
+            ref.read(navigationIndexProvider.notifier).setIndex(0);
+          },
         ),
         actions: [
           TextButton(
@@ -1032,6 +1052,30 @@ class _AddPostScreenState extends State<AddPostScreen> {
       SnackBar(
         content: Text(message),
         backgroundColor: Colors.red,
+      ),
+    );
+  }
+
+  void _showPermissionError(String message) {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Permission Required'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              openAppSettings();
+            },
+            child: const Text('Open Settings'),
+          ),
+        ],
       ),
     );
   }
