@@ -23,6 +23,19 @@ class TimezoneHelper {
     return pakistanTime.subtract(_pakistanOffset);
   }
 
+  /// Parse an ISO date string from server (which is in Pakistan timezone)
+  /// and convert it to local timezone for display
+  static DateTime parseFromServer(String isoDate) {
+    // Parse the ISO string as UTC
+    final utcDate = DateTime.parse(isoDate);
+    // The server sends dates in Pakistan timezone, so we need to convert
+    // from Pakistan time to local time
+    // Since the server time is already in Pakistan timezone, we need to
+    // subtract the Pakistan offset to get UTC, then let Flutter convert to local
+    final utcFromPakistan = utcDate.subtract(_pakistanOffset);
+    return utcFromPakistan.toLocal();
+  }
+
   /// Format a DateTime in Pakistan timezone
   static String format(DateTime dateTime, String pattern) {
     final pakistanTime = toPakistanTime(dateTime);

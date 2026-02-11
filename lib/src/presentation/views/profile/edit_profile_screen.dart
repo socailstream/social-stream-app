@@ -1,5 +1,7 @@
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:image_picker/image_picker.dart';
@@ -603,10 +605,32 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   Future<void> _pickImageFromGallery() async {
-    // Request permission for photos
-    final status = await Permission.photos.request();
-    
-    if (status.isGranted) {
+    try {
+      // Check and request permissions for Android 13+
+      if (Theme.of(context).platform == TargetPlatform.android) {
+        // For Android 13+ (API 33+), we need to request READ_MEDIA_IMAGES
+        // For Android 12 and below, we need READ_EXTERNAL_STORAGE
+        PermissionStatus status;
+        
+        // Try to request photos permission (works on Android 13+)
+        status = await Permission.photos.request();
+        
+        // If photos permission is not available, try storage permission (Android 12 and below)
+        if (!status.isGranted) {
+          status = await Permission.storage.request();
+        }
+        
+        if (!status.isGranted) {
+          if (status.isPermanentlyDenied) {
+            _showPermissionDialog();
+          } else {
+            _showPermissionDialog();
+          }
+          return;
+        }
+      }
+      
+      // Now pick the image
       final ImagePicker picker = ImagePicker();
       final XFile? image = await picker.pickImage(
         source: ImageSource.gallery,
@@ -622,61 +646,59 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           _selectedImageBytes = bytes;
         });
       }
-    } else if (status.isDenied) {
-      // Show dialog to explain why permission is needed
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Permission Required'),
-            content: const Text(
-              'Photo library access is required to select profile pictures. '
-              'Please grant permission in your device settings.'
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  openAppSettings();
-                },
-                child: const Text('Open Settings'),
-              ),
-            ],
-          ),
-        );
+    } on PlatformException catch (e) {
+      if (e.code == 'photo_access_denied' || e.code == 'photo_access_restricted') {
+        _showPermissionDialog();
+      } else {
+        _showErrorDialog('Error selecting image: $e');
       }
-    } else if (status.isPermanentlyDenied) {
-      // Open app settings
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Permission Required'),
-            content: const Text(
-              'Photo library access has been permanently denied. '
-              'Please enable it in your device settings.'
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  openAppSettings();
-                },
-                child: const Text('Open Settings'),
-              ),
-            ],
-          ),
-        );
-      }
+    } catch (e) {
+      _showErrorDialog('Error selecting image: $e');
     }
+  }
+
+  void _showPermissionDialog() {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Permission Required'),
+        content: const Text(
+          'Photo library access is required to select profile pictures. '
+          'Please grant permission in your device settings.'
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              openAppSettings();
+            },
+            child: const Text('Open Settings'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showErrorDialog(String message) {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Error'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _removeProfilePicture() {

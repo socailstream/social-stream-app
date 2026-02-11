@@ -812,8 +812,18 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   }
 
   String _formatInsightKey(String key) {
-    return key
-        .replaceAll('_', ' ')
+    // First replace underscores with spaces
+    String formatted = key.replaceAll('_', ' ');
+    
+    // Add spaces before capital letters (except the first character)
+    // This handles camelCase and PascalCase like "FanCount" -> "Fan Count"
+    formatted = formatted.replaceAllMapped(
+      RegExp(r'([a-z])([A-Z])'),
+      (match) => '${match.group(1)} ${match.group(2)}',
+    );
+    
+    // Capitalize the first letter of each word
+    return formatted
         .split(' ')
         .map((word) => word.isNotEmpty
             ? '${word[0].toUpperCase()}${word.substring(1)}'

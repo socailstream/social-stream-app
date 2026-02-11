@@ -1,5 +1,7 @@
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -78,21 +80,45 @@ class _AddPostScreenState extends ConsumerState<AddPostScreen> {
 
   Future<void> _selectImage() async {
     try {
-      // Request permission for photos
-      final status = await Permission.photos.request();
-      
-      if (status.isGranted) {
-        final XFile? image = await _picker.pickImage(
-          source: ImageSource.gallery,
-          maxWidth: 1920,
-          maxHeight: 1080,
-          imageQuality: 85,
-        );
-        if (image != null) {
-          setState(() => _selectedMedia = image);
+      // Check and request permissions for Android 13+
+      if (Theme.of(context).platform == TargetPlatform.android) {
+        // For Android 13+ (API 33+), we need to request READ_MEDIA_IMAGES
+        // For Android 12 and below, we need READ_EXTERNAL_STORAGE
+        PermissionStatus status;
+        
+        // Try to request photos permission (works on Android 13+)
+        status = await Permission.photos.request();
+        
+        // If photos permission is not available, try storage permission (Android 12 and below)
+        if (!status.isGranted) {
+          status = await Permission.storage.request();
         }
-      } else {
+        
+        if (!status.isGranted) {
+          if (status.isPermanentlyDenied) {
+            _showPermissionError('Photo library access is required to select images. Please enable it in app settings.');
+          } else {
+            _showPermissionError('Photo library access is required to select images.');
+          }
+          return;
+        }
+      }
+      
+      // Now pick the image
+      final XFile? image = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1920,
+        maxHeight: 1080,
+        imageQuality: 85,
+      );
+      if (image != null) {
+        setState(() => _selectedMedia = image);
+      }
+    } on PlatformException catch (e) {
+      if (e.code == 'photo_access_denied' || e.code == 'photo_access_restricted') {
         _showPermissionError('Photo library access is required to select images.');
+      } else {
+        _showError('Error selecting image: $e');
       }
     } catch (e) {
       _showError('Error selecting image: $e');
@@ -101,19 +127,43 @@ class _AddPostScreenState extends ConsumerState<AddPostScreen> {
 
   Future<void> _selectVideo() async {
     try {
-      // Request permission for videos
-      final status = await Permission.videos.request();
-      
-      if (status.isGranted) {
-        final XFile? video = await _picker.pickVideo(
-          source: ImageSource.gallery,
-          maxDuration: const Duration(minutes: 5),
-        );
-        if (video != null) {
-          setState(() => _selectedMedia = video);
+      // Check and request permissions for Android 13+
+      if (Theme.of(context).platform == TargetPlatform.android) {
+        // For Android 13+ (API 33+), we need to request READ_MEDIA_VIDEO
+        // For Android 12 and below, we need READ_EXTERNAL_STORAGE
+        PermissionStatus status;
+        
+        // Try to request videos permission (works on Android 13+)
+        status = await Permission.videos.request();
+        
+        // If videos permission is not available, try storage permission (Android 12 and below)
+        if (!status.isGranted) {
+          status = await Permission.storage.request();
         }
-      } else {
+        
+        if (!status.isGranted) {
+          if (status.isPermanentlyDenied) {
+            _showPermissionError('Video library access is required to select videos. Please enable it in app settings.');
+          } else {
+            _showPermissionError('Video library access is required to select videos.');
+          }
+          return;
+        }
+      }
+      
+      // Now pick the video
+      final XFile? video = await _picker.pickVideo(
+        source: ImageSource.gallery,
+        maxDuration: const Duration(minutes: 5),
+      );
+      if (video != null) {
+        setState(() => _selectedMedia = video);
+      }
+    } on PlatformException catch (e) {
+      if (e.code == 'photo_access_denied' || e.code == 'photo_access_restricted') {
         _showPermissionError('Video library access is required to select videos.');
+      } else {
+        _showError('Error selecting video: $e');
       }
     } catch (e) {
       _showError('Error selecting video: $e');
@@ -1169,6 +1219,7 @@ class _AddPostScreenState extends ConsumerState<AddPostScreen> {
       // Prepare scheduled date/time
       DateTime? scheduledDateTime;
       if (_schedulePost) {
+        // Create DateTime from selected date and time (in device's local timezone)
         scheduledDateTime = DateTime(
           _selectedDate.year,
           _selectedDate.month,

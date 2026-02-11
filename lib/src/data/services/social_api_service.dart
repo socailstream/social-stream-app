@@ -394,4 +394,30 @@ class SocialApiService {
       return [];
     }
   }
+
+  /// Get all posts (scheduled and published)
+  Future<List<Map<String, dynamic>>> getAllPosts() async {
+    try {
+      final token = await _getAuthToken();
+      if (token == null) throw Exception('Not authenticated');
+
+      final postsUrl = Uri.parse(baseUrl.replaceAll('api/social', 'api/posts'));
+      
+      final response = await http.get(
+        postsUrl,
+        headers: _getHeaders(token),
+      ).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['success'] == true) {
+          return List<Map<String, dynamic>>.from(data['data'] ?? []);
+        }
+      }
+      return [];
+    } catch (e) {
+      print('❌ Error fetching all posts: $e');
+      return [];
+    }
+  }
 }

@@ -36,11 +36,36 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       final firstDay = DateTime(_focusedMonth.year, _focusedMonth.month, 1);
       final lastDay = DateTime(_focusedMonth.year, _focusedMonth.month + 1, 0, 23, 59, 59);
       
-      final posts = await _apiService.getPostsByDateRange(
-        startDate: firstDay,
-        endDate: lastDay,
-        platform: _selectedFilter != 'All' ? _selectedFilter.toLowerCase() : null,
-      );
+      print('📅 Calendar: Loading posts from $firstDay to $lastDay');
+      print('📅 Calendar: Filter = $_selectedFilter');
+      
+      List<Map<String, dynamic>> posts = [];
+      
+      // Try to get posts by date range first
+      try {
+        posts = await _apiService.getPostsByDateRange(
+          startDate: firstDay,
+          endDate: lastDay,
+          platform: _selectedFilter != 'All' ? _selectedFilter.toLowerCase() : null,
+        );
+        print('📅 Calendar: Received ${posts.length} posts from date range API');
+      } catch (e) {
+        print('⚠️ Date range API failed, trying scheduled posts API: $e');
+        // Fallback to scheduled posts
+        try {
+          posts = await _apiService.getScheduledPosts();
+          print('📅 Calendar: Received ${posts.length} posts from scheduled posts API');
+        } catch (e2) {
+          print('⚠️ Scheduled posts API failed, trying all posts API: $e2');
+          // Final fallback to all posts
+          posts = await _apiService.getAllPosts();
+          print('📅 Calendar: Received ${posts.length} posts from all posts API');
+        }
+      }
+      
+      if (posts.isNotEmpty) {
+        print('📅 Calendar: First post data: ${posts.first}');
+      }
       
       if (mounted) {
         setState(() {
@@ -49,7 +74,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         });
       }
     } catch (e) {
-      print('Error loading posts: $e');
+      print('❌ Error loading posts: $e');
       if (mounted) {
         setState(() => _isLoading = false);
       }
@@ -99,16 +124,30 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                 : Colors.grey[100],
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: IconButton(
+                            child: TextButton.icon(
                               icon: Icon(
                                 Icons.filter_list_rounded,
                                 color: _selectedFilter != 'All' 
                                   ? AppColors.brandBlue 
                                   : Colors.black87,
-                                size: 22,
+                                size: 20,
+                              ),
+                              label: Text(
+                                'Filter',
+                                style: TextStyle(
+                                  color: _selectedFilter != 'All' 
+                                    ? AppColors.brandBlue 
+                                    : Colors.black87,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                               onPressed: _showFilterDialog,
-                              tooltip: 'Filter',
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
                             ),
                           ),
                           const Gap(8),
@@ -117,11 +156,19 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                               color: Colors.grey[100],
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: IconButton(
+                            child: TextButton.icon(
                               icon: const Icon(
                                 Icons.today_rounded,
                                 color: Colors.black87,
-                                size: 22,
+                                size: 20,
+                              ),
+                              label: const Text(
+                                'Today',
+                                style: TextStyle(
+                                  color: Colors.black87,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                               onPressed: () {
                                 setState(() {
@@ -129,7 +176,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                   _focusedMonth = TimezoneHelper.now();
                                 });
                               },
-                              tooltip: 'Today',
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
                             ),
                           ),
                         ],
@@ -587,30 +638,97 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   int _getPostCountForDate(DateTime date) {
-    return _posts.where((post) {
-      final scheduledDate = DateTime.tryParse(post['scheduledDate']?.toString() ?? '');
-      if (scheduledDate == null) return false;
+    final matchingPosts = _posts.where((post) {
+      // Check for scheduledDate first (for scheduled posts)
+      final scheduledDateStr = post['scheduledDate']?.toString();
+      if (scheduledDateStr != null && scheduledDateStr.isNotEmpty) {
+        final scheduledDate = TimezoneHelper.parseFromServer(scheduledDateStr);
+        return scheduledDate.year == date.year &&
+            scheduledDate.month == date.month &&
+            scheduledDate.day == date.day;
+      }
       
-      return scheduledDate.year == date.year &&
-          scheduledDate.month == date.month &&
-          scheduledDate.day == date.day;
-    }).length;
+      // Check for publishedAt (for published posts)
+      final publishedAtStr = post['publishedAt']?.toString();
+      if (publishedAtStr != null && publishedAtStr.isNotEmpty) {
+        final publishedAt = TimezoneHelper.parseFromServer(publishedAtStr);
+        return publishedAt.year == date.year &&
+            publishedAt.month == date.month &&
+            publishedAt.day == date.day;
+      }
+      
+      // Check for createdAt (as fallback)
+      final createdAtStr = post['createdAt']?.toString();
+      if (createdAtStr != null && createdAtStr.isNotEmpty) {
+        final createdAt = TimezoneHelper.parseFromServer(createdAtStr);
+        return createdAt.year == date.year &&
+            createdAt.month == date.month &&
+            createdAt.day == date.day;
+      }
+      
+      return false;
+    }).toList();
+    
+    if (matchingPosts.isNotEmpty && date.day == 1) {
+      print('📅 Calendar: Found ${matchingPosts.length} posts for $date');
+      print('📅 Calendar: Post keys: ${matchingPosts.first.keys.toList()}');
+    }
+    
+    return matchingPosts.length;
   }
 
   List<Map<String, dynamic>> _getPostsForDate(DateTime date) {
     return _posts.where((post) {
-      final scheduledDate = DateTime.tryParse(post['scheduledDate']?.toString() ?? '');
-      if (scheduledDate == null) return false;
+      // Check for scheduledDate first (for scheduled posts)
+      final scheduledDateStr = post['scheduledDate']?.toString();
+      if (scheduledDateStr != null && scheduledDateStr.isNotEmpty) {
+        final scheduledDate = TimezoneHelper.parseFromServer(scheduledDateStr);
+        return scheduledDate.year == date.year &&
+            scheduledDate.month == date.month &&
+            scheduledDate.day == date.day;
+      }
       
-      return scheduledDate.year == date.year &&
-          scheduledDate.month == date.month &&
-          scheduledDate.day == date.day;
+      // Check for publishedAt (for published posts)
+      final publishedAtStr = post['publishedAt']?.toString();
+      if (publishedAtStr != null && publishedAtStr.isNotEmpty) {
+        final publishedAt = TimezoneHelper.parseFromServer(publishedAtStr);
+        return publishedAt.year == date.year &&
+            publishedAt.month == date.month &&
+            publishedAt.day == date.day;
+      }
+      
+      // Check for createdAt (as fallback)
+      final createdAtStr = post['createdAt']?.toString();
+      if (createdAtStr != null && createdAtStr.isNotEmpty) {
+        final createdAt = TimezoneHelper.parseFromServer(createdAtStr);
+        return createdAt.year == date.year &&
+            createdAt.month == date.month &&
+            createdAt.day == date.day;
+      }
+      
+      return false;
     }).map((post) {
-      // Format the post data for UI
-      final scheduledDate = DateTime.parse(post['scheduledDate']);
-      final hour = scheduledDate.hour > 12 ? scheduledDate.hour - 12 : scheduledDate.hour;
-      final minute = scheduledDate.minute.toString().padLeft(2, '0');
-      final period = scheduledDate.hour >= 12 ? 'PM' : 'AM';
+      // Determine which date field to use for time display
+      DateTime? postDate;
+      final scheduledDateStr = post['scheduledDate']?.toString();
+      final publishedAtStr = post['publishedAt']?.toString();
+      final createdAtStr = post['createdAt']?.toString();
+      
+      if (scheduledDateStr != null && scheduledDateStr.isNotEmpty) {
+        postDate = TimezoneHelper.parseFromServer(scheduledDateStr);
+      } else if (publishedAtStr != null && publishedAtStr.isNotEmpty) {
+        postDate = TimezoneHelper.parseFromServer(publishedAtStr);
+      } else if (createdAtStr != null && createdAtStr.isNotEmpty) {
+        postDate = TimezoneHelper.parseFromServer(createdAtStr);
+      }
+      
+      if (postDate == null) {
+        postDate = TimezoneHelper.now();
+      }
+      
+      final hour = postDate.hour > 12 ? postDate.hour - 12 : postDate.hour;
+      final minute = postDate.minute.toString().padLeft(2, '0');
+      final period = postDate.hour >= 12 ? 'PM' : 'AM';
       
       final platforms = (post['platforms'] as List?)?.map((p) => p.toString()).toList() ?? 
           [post['platform']?.toString() ?? 'Unknown'];
@@ -620,15 +738,20 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         p.substring(0, 1).toUpperCase() + p.substring(1).toLowerCase()
       ).toList();
       
-      final content = post['content']?.toString() ?? 'Untitled Post';
+      final content = post['content']?.toString() ?? post['caption']?.toString() ?? 'Untitled Post';
       final truncatedContent = content.length > 50 ? '${content.substring(0, 50)}...' : content;
+      
+      // Determine status
+      String status = post['status']?.toString() ?? 'scheduled';
+      if (post['publishedAt'] != null) {
+        status = 'posted';
+      }
       
       return {
         'title': truncatedContent,
         'time': '$hour:$minute $period',
         'platforms': formattedPlatforms,
-        'status': (post['status']?.toString() ?? 'scheduled').substring(0, 1).toUpperCase() + 
-                  (post['status']?.toString() ?? 'scheduled').substring(1),
+        'status': status.substring(0, 1).toUpperCase() + status.substring(1),
       };
     }).toList();
   }

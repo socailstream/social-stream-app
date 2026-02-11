@@ -215,7 +215,7 @@ class _SummarySection extends StatelessWidget {
   String _getNextPostTime() {
     if (stats == null || stats!['nextPost'] == null) return '--';
     try {
-      final nextPostTime = DateTime.parse(stats!['nextPost']['time']);
+      final nextPostTime = TimezoneHelper.parseFromServer(stats!['nextPost']['time']);
       final now = TimezoneHelper.now();
       final today = DateTime(now.year, now.month, now.day);
       final postDay =
@@ -239,9 +239,9 @@ class _SummarySection extends StatelessWidget {
   }
 
   String _getNextPostSubtitle() {
-    if (stats == null || stats!['nextPost'] == null) return 'No posts';
+    if (stats == null || stats!['nextPost'] == null) return 'No posts scheduled';
     try {
-      final nextPostTime = DateTime.parse(stats!['nextPost']['time']);
+      final nextPostTime = TimezoneHelper.parseFromServer(stats!['nextPost']['time']);
       final now = TimezoneHelper.now();
       final today = DateTime(now.year, now.month, now.day);
       final postDay =
@@ -249,7 +249,7 @@ class _SummarySection extends StatelessWidget {
 
       if (postDay == today) {
         return 'Today';
-      } else if (postDay == today.add(const Duration(days: 1))) {
+      } else if (postDay == today.add(const Duration(days: 1))) { 
         return 'Tomorrow';
       } else {
         return '${nextPostTime.day}/${nextPostTime.month}';
@@ -623,7 +623,7 @@ class _ScheduledPostsSection extends StatelessWidget {
   String _formatScheduledTime(String? dateString) {
     if (dateString == null) return 'Not scheduled';
     try {
-      final scheduledDate = DateTime.parse(dateString);
+      final scheduledDate = TimezoneHelper.parseFromServer(dateString);
       final now = TimezoneHelper.now();
       final today = DateTime(now.year, now.month, now.day);
       final tomorrow = today.add(const Duration(days: 1));
@@ -1208,8 +1208,18 @@ class _MetricItem extends StatelessWidget {
   });
 
   String _formatLabel(String label) {
-    return label
-        .replaceAll('_', ' ')
+    // First replace underscores with spaces
+    String formatted = label.replaceAll('_', ' ');
+    
+    // Add spaces before capital letters (except the first character)
+    // This handles camelCase and PascalCase like "FanCount" -> "Fan Count"
+    formatted = formatted.replaceAllMapped(
+      RegExp(r'([a-z])([A-Z])'),
+      (match) => '${match.group(1)} ${match.group(2)}',
+    );
+    
+    // Capitalize the first letter of each word
+    return formatted
         .split(' ')
         .map((word) =>
             word.isEmpty ? '' : word[0].toUpperCase() + word.substring(1))

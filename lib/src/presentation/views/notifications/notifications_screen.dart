@@ -44,7 +44,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   String _formatTime(String? dateString) {
     if (dateString == null) return 'Unknown';
     try {
-      final date = DateTime.parse(dateString);
+      final date = TimezoneHelper.parseFromServer(dateString);
       return TimezoneHelper.getRelativeTime(date);
     } catch (e) {
       return dateString;
@@ -97,7 +97,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final today = TimezoneHelper.startOfDay();
     return _notifications.where((n) {
       try {
-        final notifDate = DateTime.parse(n['time']);
+        final notifDate = TimezoneHelper.parseFromServer(n['time']);
         return notifDate.isAfter(today);
       } catch (e) {
         return false;
@@ -109,7 +109,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final today = TimezoneHelper.startOfDay();
     return _notifications.where((n) {
       try {
-        final notifDate = DateTime.parse(n['time']);
+        final notifDate = TimezoneHelper.parseFromServer(n['time']);
         return notifDate.isBefore(today);
       } catch (e) {
         return false;
