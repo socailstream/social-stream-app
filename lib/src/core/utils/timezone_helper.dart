@@ -23,17 +23,25 @@ class TimezoneHelper {
     return pakistanTime.subtract(_pakistanOffset);
   }
 
-  /// Parse an ISO date string from server (which is in Pakistan timezone)
-  /// and convert it to local timezone for display
+  /// Parse an ISO date string from server (which is in UTC)
+  /// and convert it to Pakistan timezone for display
   static DateTime parseFromServer(String isoDate) {
-    // Parse the ISO string as UTC
-    final utcDate = DateTime.parse(isoDate);
-    // The server sends dates in Pakistan timezone, so we need to convert
-    // from Pakistan time to local time
-    // Since the server time is already in Pakistan timezone, we need to
-    // subtract the Pakistan offset to get UTC, then let Flutter convert to local
-    final utcFromPakistan = utcDate.subtract(_pakistanOffset);
-    return utcFromPakistan.toLocal();
+    // Parse the ISO string - DateTime.parse handles timezone suffixes correctly
+    final parsedDate = DateTime.parse(isoDate);
+    
+    // Check if the date string represents UTC time
+    // UTC dates from server will have 'Z' suffix or explicit timezone offset like +00:00
+    final isUtc = isoDate.endsWith('Z') || 
+                  RegExp(r'[+-]\d{2}:\d{2}$').hasMatch(isoDate) ||
+                  isoDate.contains('T'); // ISO 8601 format indicator
+    
+    if (isUtc) {
+      // Convert from UTC to Pakistan time (UTC+5)
+      return parsedDate.toUtc().add(_pakistanOffset);
+    }
+    
+    // For non-UTC dates, return as-is (assume already in target timezone)
+    return parsedDate;
   }
 
   /// Format a DateTime in Pakistan timezone

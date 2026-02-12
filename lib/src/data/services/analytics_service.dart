@@ -33,11 +33,13 @@ class PlatformMetrics {
   final String platform;
   final Map<String, dynamic> insights;
   final List<Map<String, dynamic>> recentPosts;
+  final List<Map<String, dynamic>>? recentMedia;
 
   PlatformMetrics({
     required this.platform,
     required this.insights,
     required this.recentPosts,
+    this.recentMedia,
   });
 
   factory PlatformMetrics.fromJson(Map<String, dynamic> json, String platform) {
@@ -48,6 +50,9 @@ class PlatformMetrics {
               ?.map((e) => e as Map<String, dynamic>)
               .toList() ??
           [],
+      recentMedia: (json['recentMedia'] as List<dynamic>?)
+              ?.map((e) => e as Map<String, dynamic>)
+              .toList(),
     );
   }
 }

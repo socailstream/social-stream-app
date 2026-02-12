@@ -33,10 +33,10 @@ class ConnectedAccount {
         profileImage: json['profileImage'],
         isActive: json['isActive'] ?? true,
         connectedAt: json['connectedAt'] != null 
-            ? DateTime.parse(json['connectedAt']) 
+            ? TimezoneHelper.parseFromServer(json['connectedAt']) 
             : TimezoneHelper.now(),
         expiresAt: json['expiresAt'] != null 
-            ? DateTime.parse(json['expiresAt']) 
+            ? TimezoneHelper.parseFromServer(json['expiresAt']) 
             : null,
       );
     } catch (e) {
@@ -278,7 +278,80 @@ class SocialApiService {
     }
   }
 
-  /// Get dashboard statistics
+  /// Save post as draft
+  Future<Map<String, dynamic>> saveDraft({
+    required String caption,
+    String? mediaUrl,
+    required List<String> platforms,
+    DateTime? scheduledDate,
+  }) async {
+    try {
+      final token = await _getAuthToken();
+      if (token == null) throw Exception('Not authenticated');
+
+      final postUrl = baseUrl.replaceAll('api/social', 'api/posts');
+      print('📡 Saving draft to: $postUrl');
+      
+      final body = {
+        'content': caption,
+        'platforms': platforms,
+        'status': 'draft',
+        if (mediaUrl != null) 'mediaUrls': [mediaUrl],
+        if (scheduledDate != null) 'scheduledDate': scheduledDate.toIso8601String(),
+      };
+
+      print('📤 Draft request body: ${json.encode(body)}');
+
+      final response = await http.post(
+        Uri.parse(postUrl),
+        headers: _getHeaders(token),
+        body: json.encode(body),
+      ).timeout(const Duration(seconds: 10));
+
+      print('📥 Draft response status: ${response.statusCode}');
+      print('📥 Draft response body: ${response.body}');
+
+      final data = json.decode(response.body);
+      
+      if (response.statusCode == 201) {
+        return data;
+      } else {
+        throw Exception(data['message'] ?? 'Failed to save draft');
+      }
+    } catch (e) {
+      print('❌ Error saving draft: $e');
+      rethrow;
+    }
+  }
+
+  /// Get user's draft posts
+  Future<List<Map<String, dynamic>>> getDrafts() async {
+    try {
+      final token = await _getAuthToken();
+      if (token == null) throw Exception('Not authenticated');
+
+      final draftsUrl = baseUrl.replaceAll('api/social', 'api/posts?status=draft');
+      print('📡 Getting drafts from: $draftsUrl');
+      
+      final response = await http.get(
+        Uri.parse(draftsUrl),
+        headers: _getHeaders(token),
+      ).timeout(const Duration(seconds: 10));
+
+      print('📥 Drafts response status: ${response.statusCode}');
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['success'] == true) {
+          return List<Map<String, dynamic>>.from(data['data']);
+        }
+      }
+      throw Exception('Failed to load drafts');
+    } catch (e) {
+      print('❌ Error getting drafts: $e');
+      rethrow;
+    }
+  }
   Future<Map<String, dynamic>> getDashboardStats() async {
     try {
       final token = await _getAuthToken();
@@ -395,13 +468,14 @@ class SocialApiService {
     }
   }
 
-  /// Get all posts (scheduled and published)
+  /// Get all posts (scheduled and published) for current user
   Future<List<Map<String, dynamic>>> getAllPosts() async {
     try {
       final token = await _getAuthToken();
       if (token == null) throw Exception('Not authenticated');
 
-      final postsUrl = Uri.parse(baseUrl.replaceAll('api/social', 'api/posts'));
+      // Use /my-posts endpoint to get all posts for the current user
+      final postsUrl = Uri.parse(baseUrl.replaceAll('api/social', 'api/posts/my-posts'));
       
       final response = await http.get(
         postsUrl,

@@ -262,5 +262,18 @@ class AuthController {
       return e.toString();
     }
   }
+
+  // Send password reset email
+  Future<String?> sendPasswordResetEmail(String email) async {
+    try {
+      print('📧 Sending password reset email to: $email');
+      await authService.sendPasswordResetEmail(email);
+      print('✅ Password reset email sent successfully');
+      return null; // Success
+    } catch (e) {
+      print('❌ Password reset email error: $e');
+      return e.toString();
+    }
+  }
 }
 

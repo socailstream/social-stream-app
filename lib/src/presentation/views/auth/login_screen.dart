@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:social_stream_next/src/data/providers/auth_provider.dart';
+import 'package:social_stream_next/src/presentation/views/auth/forgot_password_screen.dart';
 import 'package:social_stream_next/src/presentation/views/auth/sign_up_screen.dart';
 import 'package:social_stream_next/src/presentation/views/main_navigation.dart';
 import 'package:social_stream_next/src/presentation/widgets/custom_elevated_btn.dart';
@@ -245,30 +246,60 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       
                       const Gap(12),
                       
-                      // Remember Me Row
+                      // Remember Me and Forgot Password Row
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          SizedBox(
-                            height: 24,
-                            width: 24,
-                            child: Checkbox(
-                              value: _rememberMe,
-                              onChanged: (value) {
-                                setState(() {
-                                  _rememberMe = value ?? false;
-                                });
-                              },
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(4),
+                          // Remember Me
+                          Row(
+                            children: [
+                              SizedBox(
+                                height: 24,
+                                width: 24,
+                                child: Checkbox(
+                                  value: _rememberMe,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _rememberMe = value ?? false;
+                                    });
+                                  },
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
                               ),
-                            ),
+                              const Gap(8),
+                              Text(
+                                "Remember me",
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey[700],
+                                ),
+                              ),
+                            ],
                           ),
-                          const Gap(8),
-                          Text(
-                            "Remember me",
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.grey[700],
+                          
+                          // Forgot Password
+                          TextButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const ForgotPasswordScreen(),
+                                ),
+                              );
+                            },
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(0, 0),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text(
+                              "Forgot Password?",
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],

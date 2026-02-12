@@ -9,6 +9,7 @@ import 'package:social_stream_next/src/data/providers/navigation_provider.dart';
 import 'package:social_stream_next/src/presentation/views/settings/connected_accounts_screen.dart';
 import 'package:social_stream_next/src/presentation/views/posts/add_post_screen.dart';
 import 'package:social_stream_next/src/presentation/views/analytics/analytics_screen.dart';
+import 'package:social_stream_next/src/presentation/views/notifications/notifications_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -127,7 +128,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                     Text(
-                      'Welcome back!',
+                      'Welcome!',
                       style: TextStyle(
                         color: Colors.grey[600],
                         fontSize: 14,
@@ -185,11 +186,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const Gap(24),
 
                     // Recent Notifications
-                    _NotificationsPreviewSection(
-                      activities: _recentActivity,
-                      isLoading: _isLoading,
-                      onViewAll: _navigateToNotifications,
-                    ),
+                    const _NotificationsPreviewSection(),
                     const Gap(20),
                   ]),
                 ),
@@ -227,11 +224,11 @@ class _SummarySection extends StatelessWidget {
       final period = nextPostTime.hour >= 12 ? 'PM' : 'AM';
 
       if (postDay == today) {
-        return '$hour:$minute';
+        return '$hour:$minute $period';
       } else if (postDay == today.add(const Duration(days: 1))) {
-        return 'Tmrw';
+        return '${nextPostTime.month}/${nextPostTime.day} $hour:$minute $period';
       } else {
-        return '${nextPostTime.month}/${nextPostTime.day}';
+        return '${nextPostTime.month}/${nextPostTime.day} $hour:$minute $period';
       }
     } catch (e) {
       return '--';
@@ -240,23 +237,26 @@ class _SummarySection extends StatelessWidget {
 
   String _getNextPostSubtitle() {
     if (stats == null || stats!['nextPost'] == null) return 'No posts scheduled';
-    try {
-      final nextPostTime = TimezoneHelper.parseFromServer(stats!['nextPost']['time']);
-      final now = TimezoneHelper.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final postDay =
-          DateTime(nextPostTime.year, nextPostTime.month, nextPostTime.day);
-
-      if (postDay == today) {
-        return 'Today';
-      } else if (postDay == today.add(const Duration(days: 1))) { 
-        return 'Tomorrow';
-      } else {
-        return '${nextPostTime.day}/${nextPostTime.month}';
-      }
-    } catch (e) {
-      return 'scheduled';
+    else {
+      return 'Next Scheduled Post';
     }
+    // try {
+    //   final nextPostTime = TimezoneHelper.parseFromServer(stats!['nextPost']['time']);
+    //   final now = TimezoneHelper.now();
+    //   final today = DateTime(now.year, now.month, now.day);
+    //   final postDay =
+    //       DateTime(nextPostTime.year, nextPostTime.month, nextPostTime.day);
+
+    //   if (postDay == today) {
+    //     return 'Today';
+    //   } else if (postDay == today.add(const Duration(days: 1))) { 
+    //     return 'Tomorrow';
+    //   } else {
+    //     return '${nextPostTime.day}/${nextPostTime.month}';
+    //   }
+    // } catch (e) {
+    //   return 'scheduled';
+    // }
   }
 
   @override
@@ -293,7 +293,7 @@ class _SummarySection extends StatelessWidget {
                 icon: Icons.schedule,
                 title: 'Scheduled',
                 value: isLoading ? '...' : '$scheduledCount',
-                subtitle: 'Posts',
+                subtitle: 'Scheduled Posts',
                 color: const Color(0xFF2196F3),
               ),
             ),
@@ -307,7 +307,7 @@ class _SummarySection extends StatelessWidget {
                 icon: Icons.check_circle,
                 title: 'Total Posts',
                 value: isLoading ? '...' : '$postedTodayCount',
-                subtitle: 'Published',
+                subtitle: 'Published Posts',
                 color: const Color(0xFF9C27B0),
               ),
             ),
@@ -411,7 +411,7 @@ class _QuickActionsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Quick Actions',
+          'Actions',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -718,6 +718,12 @@ class _ScheduledPostsSection extends StatelessWidget {
             final truncatedTitle =
                 title.length > 50 ? '${title.substring(0, 50)}...' : title;
 
+            // Get media URL from either mediaUrls array or mediaUrl field
+            final mediaUrls = post['mediaUrls'] as List?;
+            final mediaUrl = mediaUrls != null && mediaUrls.isNotEmpty
+                ? mediaUrls[0].toString()
+                : post['mediaUrl']?.toString();
+
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: _ScheduledPostCard(
@@ -726,6 +732,7 @@ class _ScheduledPostsSection extends StatelessWidget {
                 time: _formatScheduledTime(post['scheduledDate']?.toString()),
                 status: 'Scheduled',
                 statusColor: const Color(0xFF2196F3),
+                mediaUrl: mediaUrl,
               ),
             );
           }).toList(),
@@ -740,6 +747,7 @@ class _ScheduledPostCard extends StatelessWidget {
   final String time;
   final String status;
   final Color statusColor;
+  final String? mediaUrl;
 
   const _ScheduledPostCard({
     required this.title,
@@ -747,12 +755,19 @@ class _ScheduledPostCard extends StatelessWidget {
     required this.time,
     required this.status,
     required this.statusColor,
+    this.mediaUrl,
   });
+
+  bool get _isVideo {
+    if (mediaUrl == null) return false;
+    final url = mediaUrl!.toLowerCase();
+    return url.endsWith('.mp4') || url.endsWith('.mov') || url.endsWith('.avi') || url.endsWith('.mkv');
+  }
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -770,15 +785,55 @@ class _ScheduledPostCard extends StatelessWidget {
             width: 60,
             height: 60,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.brandBlue.withOpacity(0.3),
-                  const Color(0xFFB429F9).withOpacity(0.3),
-                ],
-              ),
+              color: Colors.grey[200],
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.image, color: Colors.white, size: 28),
+            clipBehavior: Clip.hardEdge,
+            child: mediaUrl != null && mediaUrl!.isNotEmpty
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.network(
+                      mediaUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                AppColors.brandBlue.withOpacity(0.3),
+                                const Color(0xFFB429F9).withOpacity(0.3),
+                              ],
+                            ),
+                          ),
+                          child: const Icon(Icons.image, color: Colors.white, size: 28),
+                        );
+                      },
+                    ),
+                    if (_isVideo)
+                      Container(
+                        color: Colors.black.withOpacity(0.3),
+                        child: const Center(
+                          child: Icon(
+                            Icons.play_circle_outline,
+                            color: Colors.white,
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                  ],
+                )
+              : Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.brandBlue.withOpacity(0.3),
+                        const Color(0xFFB429F9).withOpacity(0.3),
+                      ],
+                    ),
+                  ),
+                  child: const Icon(Icons.image, color: Colors.white, size: 28),
+                ),
           ),
           const Gap(12),
           Expanded(
@@ -795,12 +850,11 @@ class _ScheduledPostCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const Gap(4),
-                Row(
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
                   children: platforms
-                      .map((platform) => Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: _PlatformBadge(platform: platform),
-                          ))
+                      .map((platform) => _PlatformBadge(platform: platform))
                       .toList(),
                 ),
                 const Gap(6),
@@ -853,17 +907,22 @@ class _PlatformBadge extends StatelessWidget {
     }
   }
 
+  String _capitalizePlatform(String platform) {
+    if (platform.isEmpty) return platform;
+    return platform[0].toUpperCase() + platform.substring(1).toLowerCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
         color: _getPlatformColor().withOpacity(0.1),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: _getPlatformColor().withOpacity(0.3)),
       ),
       child: Text(
-        platform,
+        _capitalizePlatform(platform),
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w600,
@@ -898,6 +957,13 @@ class _EngagementSection extends StatelessWidget {
     }
   }
 
+  void _navigateToAnalytics(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const AnalyticsScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final engagement = analytics?.totalEngagement ?? {};
@@ -910,28 +976,30 @@ class _EngagementSection extends StatelessWidget {
     final platforms = analytics?.platforms ?? [];
     final totalPosts = analytics?.totalPosts ?? 0;
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey[200]!, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
+    return GestureDetector(
+      onTap: () => _navigateToAnalytics(context),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.grey[200]!, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 20,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
@@ -1070,7 +1138,8 @@ class _EngagementSection extends StatelessWidget {
                 ),
               ],
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1388,21 +1457,18 @@ class _EngagementStat extends StatelessWidget {
 }
 
 // Notifications Preview Section
-class _NotificationsPreviewSection extends StatelessWidget {
-  final List<Map<String, dynamic>> activities;
-  final bool isLoading;
-  final VoidCallback? onViewAll;
+class _NotificationsPreviewSection extends ConsumerWidget {
+  const _NotificationsPreviewSection();
 
-  const _NotificationsPreviewSection({
-    required this.activities,
-    required this.isLoading,
-    this.onViewAll,
-  });
+  void _navigateToNotifications(BuildContext context) {
+    // Switch to the notifications tab (index 3)
+    // This needs to be done through the navigation provider
+  }
 
   String _formatActivityTime(String? dateString) {
     if (dateString == null) return 'Unknown';
     try {
-      final activityDate = DateTime.parse(dateString);
+      final activityDate = TimezoneHelper.parseFromServer(dateString);
       return TimezoneHelper.getRelativeTime(activityDate);
     } catch (e) {
       return dateString;
@@ -1417,10 +1483,12 @@ class _NotificationsPreviewSection extends StatelessWidget {
         return Icons.schedule;
       case 'failed':
         return Icons.error;
-      case 'mention':
-        return Icons.alternate_email;
+      case 'likes':
+        return Icons.favorite;
       case 'comment':
         return Icons.comment;
+      case 'share':
+        return Icons.share;
       default:
         return Icons.notifications;
     }
@@ -1434,88 +1502,121 @@ class _NotificationsPreviewSection extends StatelessWidget {
         return const Color(0xFF2196F3);
       case 'failed':
         return const Color(0xFFF44336);
-      case 'mention':
-        return const Color(0xFF2196F3);
+      case 'likes':
+        return const Color(0xFFE91E63);
       case 'comment':
         return const Color(0xFF4CAF50);
+      case 'share':
+        return const Color(0xFF00BCD4);
       default:
         return const Color(0xFF9C27B0);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'Recent Activity',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            TextButton(
-              onPressed: activities.isEmpty ? null : onViewAll,
-              child: const Text('View All'),
-            ),
-          ],
-        ),
-        const Gap(12),
-        if (isLoading)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24.0),
-              child: CircularProgressIndicator(),
-            ),
-          )
-        else if (activities.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey[200]!),
-            ),
-            child: Center(
-              child: Column(
-                children: [
-                  Icon(Icons.notifications_none,
-                      size: 48, color: Colors.grey[400]),
-                  const Gap(8),
-                  Text(
-                    'No recent activity',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey[600],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          )
-        else
-          ...activities.take(3).map((activity) {
-            final type = activity['type']?.toString() ?? 'notification';
-            final title = activity['title']?.toString() ?? 'Activity';
-            final description = activity['description']?.toString() ?? '';
-            final time = _formatActivityTime(activity['time']?.toString());
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notificationsAsync = ref.watch(notificationsProvider);
+    final navigationNotifier = ref.read(navigationIndexProvider.notifier);
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _NotificationItem(
-                icon: _getActivityIcon(type),
-                title: title,
-                description: description,
-                time: time,
-                color: _getActivityColor(type),
+    return notificationsAsync.when(
+      data: (activities) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Recent Notifications',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            );
-          }).toList(),
-      ],
+              TextButton(
+                onPressed: activities.isEmpty 
+                  ? null 
+                  : () => navigationNotifier.setIndex(3),
+                child: const Text('View All'),
+              ),
+            ],
+          ),
+          const Gap(12),
+          if (activities.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey[200]!),
+              ),
+              child: Center(
+                child: Column(
+                  children: [
+                    Icon(Icons.notifications_none,
+                        size: 48, color: Colors.grey[400]),
+                    const Gap(8),
+                    Text(
+                      'No recent notifications',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            ...activities.take(3).map((activity) {
+              final type = activity['type']?.toString() ?? 'notification';
+              final title = activity['title']?.toString() ?? 'Activity';
+              final description = activity['description']?.toString() ?? '';
+              final time = _formatActivityTime(activity['time']?.toString());
+              final isUnread = activity['isUnread'] == true;
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _NotificationItem(
+                  icon: _getActivityIcon(type),
+                  title: title,
+                  description: description,
+                  time: time,
+                  color: _getActivityColor(type),
+                  isUnread: isUnread,
+                ),
+              );
+            }),
+        ],
+      ),
+      loading: () => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24.0),
+          child: CircularProgressIndicator(),
+        ),
+      ),
+      error: (error, stack) => Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey[200]!),
+        ),
+        child: Center(
+          child: Column(
+            children: [
+              Icon(Icons.error_outline, size: 48, color: Colors.grey[400]),
+              const Gap(8),
+              Text(
+                'Failed to load notifications',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Colors.grey[600],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1526,6 +1627,7 @@ class _NotificationItem extends StatelessWidget {
   final String description;
   final String time;
   final Color color;
+  final bool isUnread;
 
   const _NotificationItem({
     required this.icon,
@@ -1533,6 +1635,7 @@ class _NotificationItem extends StatelessWidget {
     required this.description,
     required this.time,
     required this.color,
+    this.isUnread = false,
   });
 
   @override
@@ -1542,7 +1645,10 @@ class _NotificationItem extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[200]!),
+        border: Border.all(
+          color: isUnread ? color.withOpacity(0.3) : Colors.grey[200]!,
+          width: isUnread ? 1.5 : 1,
+        ),
       ),
       child: Row(
         children: [
@@ -1559,12 +1665,28 @@ class _NotificationItem extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: isUnread ? FontWeight.bold : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (isUnread)
+                      Container(
+                        width: 8,
+                        height: 8,
+                        margin: const EdgeInsets.only(left: 8),
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                  ],
                 ),
                 const Gap(2),
                 Text(

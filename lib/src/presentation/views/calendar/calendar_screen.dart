@@ -4,8 +4,6 @@ import 'package:gap/gap.dart';
 import 'package:social_stream_next/src/core/theme/app_colors.dart';
 import 'package:social_stream_next/src/core/utils/timezone_helper.dart';
 import 'package:social_stream_next/src/data/services/social_api_service.dart';
-import 'package:social_stream_next/src/data/providers/navigation_provider.dart';
-import 'package:social_stream_next/src/presentation/views/posts/add_post_screen.dart';
 
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
@@ -17,49 +15,48 @@ class CalendarScreen extends ConsumerStatefulWidget {
 class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   DateTime _selectedDate = TimezoneHelper.now();
   DateTime _focusedMonth = TimezoneHelper.now();
-  String _selectedFilter = 'All';
+  String _selectedPlatformFilter = 'All';
+  String _selectedStatusFilter = 'All';
   bool _isLoading = false;
-  List<Map<String, dynamic>> _posts = [];
+  List<Map<String, dynamic>> _allPosts = []; // Cache all posts for filtering
   final SocialApiService _apiService = SocialApiService();
 
   @override
   void initState() {
     super.initState();
-    _loadPosts();
+    _loadAllPosts();
   }
 
-  Future<void> _loadPosts() async {
+  /// Load all posts (scheduled and published) for filtering across all months
+  Future<void> _loadAllPosts() async {
     setState(() => _isLoading = true);
     
     try {
-      // Get first and last day of current month
-      final firstDay = DateTime(_focusedMonth.year, _focusedMonth.month, 1);
-      final lastDay = DateTime(_focusedMonth.year, _focusedMonth.month + 1, 0, 23, 59, 59);
-      
-      print('📅 Calendar: Loading posts from $firstDay to $lastDay');
-      print('📅 Calendar: Filter = $_selectedFilter');
+      print('📅 Calendar: Loading all posts for filtering');
       
       List<Map<String, dynamic>> posts = [];
       
-      // Try to get posts by date range first
+      // Try to get all posts first
       try {
-        posts = await _apiService.getPostsByDateRange(
-          startDate: firstDay,
-          endDate: lastDay,
-          platform: _selectedFilter != 'All' ? _selectedFilter.toLowerCase() : null,
-        );
-        print('📅 Calendar: Received ${posts.length} posts from date range API');
+        posts = await _apiService.getAllPosts();
+        print('📅 Calendar: Received ${posts.length} total posts');
       } catch (e) {
-        print('⚠️ Date range API failed, trying scheduled posts API: $e');
+        print('⚠️ All posts API failed, trying scheduled posts API: $e');
         // Fallback to scheduled posts
         try {
           posts = await _apiService.getScheduledPosts();
-          print('📅 Calendar: Received ${posts.length} posts from scheduled posts API');
+          print('📅 Calendar: Received ${posts.length} scheduled posts');
         } catch (e2) {
-          print('⚠️ Scheduled posts API failed, trying all posts API: $e2');
-          // Final fallback to all posts
-          posts = await _apiService.getAllPosts();
-          print('📅 Calendar: Received ${posts.length} posts from all posts API');
+          print('⚠️ Scheduled posts API failed, trying date range: $e2');
+          // Final fallback - load a wide date range (1 year back, 1 year forward)
+          final now = TimezoneHelper.now();
+          final firstDay = DateTime(now.year - 1, now.month, 1);
+          final lastDay = DateTime(now.year + 1, now.month + 1, 0, 23, 59, 59);
+          posts = await _apiService.getPostsByDateRange(
+            startDate: firstDay,
+            endDate: lastDay,
+          );
+          print('📅 Calendar: Received ${posts.length} posts from date range API');
         }
       }
       
@@ -69,7 +66,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       
       if (mounted) {
         setState(() {
-          _posts = posts;
+          _allPosts = posts;
           _isLoading = false;
         });
       }
@@ -79,6 +76,71 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  /// Get filtered posts based on platform and status filters
+  List<Map<String, dynamic>> _getFilteredPosts() {
+    return _allPosts.where((post) {
+      // Apply platform filter
+      if (_selectedPlatformFilter != 'All') {
+        final platforms = (post['platforms'] as List?)
+            ?.map((p) => p.toString().toLowerCase())
+            .toList() ??
+            [post['platform']?.toString().toLowerCase() ?? 'unknown'];
+        if (!platforms.contains(_selectedPlatformFilter.toLowerCase())) {
+          return false;
+        }
+      }
+      
+      // Apply status filter
+      if (_selectedStatusFilter != 'All') {
+        // Determine the actual status of the post
+        String postStatus = post['status']?.toString().toLowerCase() ?? '';
+        
+        // If status is explicitly 'scheduled' in DB, it's a scheduled post
+        // If status is 'posted' or 'published' in DB, it's a posted post
+        // Otherwise, determine based on dates
+        final now = TimezoneHelper.now();
+        bool isScheduled = false;
+        bool isPosted = false;
+        
+        if (postStatus == 'scheduled') {
+          isScheduled = true;
+        } else if (postStatus == 'posted' || postStatus == 'published') {
+          isPosted = true;
+        } else {
+          // Determine based on scheduledDate
+          if (post['scheduledDate'] != null) {
+            try {
+              final scheduledDate = TimezoneHelper.parseFromServer(post['scheduledDate'].toString());
+              if (scheduledDate.isAfter(now)) {
+                isScheduled = true;
+              } else {
+                isPosted = true;
+              }
+            } catch (e) {
+              // Default to scheduled if can't parse
+              isScheduled = true;
+            }
+          } else if (post['publishedAt'] != null) {
+            isPosted = true;
+          } else {
+            // No date info, default to scheduled
+            isScheduled = true;
+          }
+        }
+        
+        // Check if the post matches the selected filter
+        if (_selectedStatusFilter == 'Scheduled' && !isScheduled) {
+          return false;
+        }
+        if (_selectedStatusFilter == 'Posted' && !isPosted) {
+          return false;
+        }
+      }
+      
+      return true;
+    }).toList();
   }
 
   @override
@@ -119,7 +181,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         children: [
                           Container(
                             decoration: BoxDecoration(
-                              color: _selectedFilter != 'All' 
+                              color: _hasActiveFilters() 
                                 ? AppColors.brandBlue.withOpacity(0.1)
                                 : Colors.grey[100],
                               borderRadius: BorderRadius.circular(10),
@@ -127,7 +189,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             child: TextButton.icon(
                               icon: Icon(
                                 Icons.filter_list_rounded,
-                                color: _selectedFilter != 'All' 
+                                color: _hasActiveFilters() 
                                   ? AppColors.brandBlue 
                                   : Colors.black87,
                                 size: 20,
@@ -135,7 +197,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                               label: Text(
                                 'Filter',
                                 style: TextStyle(
-                                  color: _selectedFilter != 'All' 
+                                  color: _hasActiveFilters() 
                                     ? AppColors.brandBlue 
                                     : Colors.black87,
                                   fontSize: 13,
@@ -188,46 +250,31 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     ],
                   ),
                   // Filter Chips
-                  if (_selectedFilter != 'All')
+                  if (_hasActiveFilters())
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
-                      child: Row(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: AppColors.brandBlue.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: AppColors.brandBlue.withOpacity(0.3),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  _selectedFilter,
-                                  style: TextStyle(
-                                    color: AppColors.brandBlue,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                const Gap(6),
-                                GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      _selectedFilter = 'All';
-                                    });
-                                  },
-                                  child: Icon(
-                                    Icons.close_rounded,
-                                    size: 16,
-                                    color: AppColors.brandBlue,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          if (_selectedPlatformFilter != 'All')
+                            _buildFilterChip(_selectedPlatformFilter, () {
+                              setState(() {
+                                _selectedPlatformFilter = 'All';
+                              });
+                            }),
+                          if (_selectedStatusFilter != 'All')
+                            _buildFilterChip(_selectedStatusFilter, () {
+                              setState(() {
+                                _selectedStatusFilter = 'All';
+                              });
+                            }),
+                          // Show filtered post count
+                          _buildFilterChip(
+                            '${_getFilteredPosts().length} posts',
+                            () {},
+                            isRemovable: false,
+                            icon: Icons.article_outlined,
                           ),
                         ],
                       ),
@@ -269,7 +316,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             _focusedMonth.month - 1,
                           );
                         });
-                        _loadPosts();
                       },
                     ),
                   ),
@@ -296,7 +342,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             _focusedMonth.month + 1,
                           );
                         });
-                        _loadPosts();
                       },
                     ),
                   ),
@@ -307,22 +352,37 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             const Gap(16),
 
             // Calendar Grid
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 8),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+            _isLoading 
+                ? Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(32.0),
+                        child: CircularProgressIndicator(),
+                      ),
+                    ),
+                  )
+                : Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.04),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: _buildCalendarGrid(),
                   ),
-                ],
-              ),
-              child: _buildCalendarGrid(),
-            ),
 
             const Gap(20),
 
@@ -333,37 +393,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               ),
             ),
           ],
-        ),
-      ),
-      floatingActionButton: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          color: AppColors.brandBlue,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.brandBlue.withOpacity(0.4),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: FloatingActionButton.extended(
-          onPressed: () {
-            // Switch to the create post tab (index 2)
-            ref.read(navigationIndexProvider.notifier).setIndex(2);
-          },
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          icon: const Icon(Icons.add_rounded, size: 24, color: Colors.white),
-          label: const Text(
-            'Create Post',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.3,
-              color: Colors.white,
-            ),
-          ),
         ),
       ),
     );
@@ -606,7 +635,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           else
             ...posts.map((post) => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: _PostItem(post: post),
+                  child: _PostItem(post: post, showDate: _hasActiveFilters()),
                 )),
         ],
       ),
@@ -637,8 +666,54 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     return months[month - 1];
   }
 
+  bool _hasActiveFilters() {
+    return _selectedPlatformFilter != 'All' || _selectedStatusFilter != 'All';
+  }
+
+  Widget _buildFilterChip(String label, VoidCallback onRemove, {bool isRemovable = true, IconData? icon}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.brandBlue.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppColors.brandBlue.withOpacity(0.3),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: AppColors.brandBlue),
+            const Gap(4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              color: AppColors.brandBlue,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
+          if (isRemovable) ...[
+            const Gap(6),
+            GestureDetector(
+              onTap: onRemove,
+              child: Icon(
+                Icons.close_rounded,
+                size: 16,
+                color: AppColors.brandBlue,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   int _getPostCountForDate(DateTime date) {
-    final matchingPosts = _posts.where((post) {
+    final filteredPosts = _getFilteredPosts();
+    final matchingPosts = filteredPosts.where((post) {
       // Check for scheduledDate first (for scheduled posts)
       final scheduledDateStr = post['scheduledDate']?.toString();
       if (scheduledDateStr != null && scheduledDateStr.isNotEmpty) {
@@ -669,16 +744,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       return false;
     }).toList();
     
-    if (matchingPosts.isNotEmpty && date.day == 1) {
-      print('📅 Calendar: Found ${matchingPosts.length} posts for $date');
-      print('📅 Calendar: Post keys: ${matchingPosts.first.keys.toList()}');
-    }
-    
     return matchingPosts.length;
   }
 
   List<Map<String, dynamic>> _getPostsForDate(DateTime date) {
-    return _posts.where((post) {
+    final filteredPosts = _getFilteredPosts();
+    return filteredPosts.where((post) {
       // Check for scheduledDate first (for scheduled posts)
       final scheduledDateStr = post['scheduledDate']?.toString();
       if (scheduledDateStr != null && scheduledDateStr.isNotEmpty) {
@@ -741,17 +812,52 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       final content = post['content']?.toString() ?? post['caption']?.toString() ?? 'Untitled Post';
       final truncatedContent = content.length > 50 ? '${content.substring(0, 50)}...' : content;
       
-      // Determine status
+      // Determine status based on actual dates
       String status = post['status']?.toString() ?? 'scheduled';
-      if (post['publishedAt'] != null) {
-        status = 'posted';
+      
+      // Preserve draft status explicitly, otherwise determine from dates
+      if (status != 'draft') {
+        final now = TimezoneHelper.now();
+        
+        // Use the postDate we already calculated to determine status
+        if (postDate.isBefore(now)) {
+          status = 'posted';
+        } else {
+          status = 'scheduled';
+        }
+      }
+      
+      // Get media URL from either mediaUrls array or mediaUrl field
+      final mediaUrls = post['mediaUrls'] as List?;
+      final mediaUrl = mediaUrls != null && mediaUrls.isNotEmpty
+          ? mediaUrls[0].toString()
+          : post['mediaUrl']?.toString();
+      
+      // Format the full date
+      final now = TimezoneHelper.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final postDay = DateTime(postDate.year, postDate.month, postDate.day);
+      String dateDisplay;
+      if (postDay == today) {
+        dateDisplay = 'Today';
+      } else if (postDay == today.subtract(const Duration(days: 1))) {
+        dateDisplay = 'Yesterday';
+      } else if (postDay.isAfter(today.subtract(const Duration(days: 7)))) {
+        // Within last week, show day name
+        final days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        dateDisplay = days[postDate.weekday - 1];
+      } else {
+        dateDisplay = '${postDate.day} ${_getMonthName(postDate.month)} ${postDate.year}';
       }
       
       return {
         'title': truncatedContent,
         'time': '$hour:$minute $period',
+        'date': dateDisplay,
+        'fullDate': postDate,
         'platforms': formattedPlatforms,
         'status': status.substring(0, 1).toUpperCase() + status.substring(1),
+        'mediaUrl': mediaUrl,
       };
     }).toList();
   }
@@ -787,10 +893,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   ),
                 ),
               ),
-              _FilterOption('All', _selectedFilter == 'All', Icons.apps_rounded),
-              _FilterOption('Facebook', _selectedFilter == 'Facebook', Icons.facebook),
-              _FilterOption('Instagram', _selectedFilter == 'Instagram', Icons.photo_camera_rounded),
-              _FilterOption('Pinterest', _selectedFilter == 'Pinterest', Icons.push_pin),
+              _PlatformFilterOption('All', _selectedPlatformFilter == 'All', Icons.apps_rounded),
+              _PlatformFilterOption('Facebook', _selectedPlatformFilter == 'Facebook', Icons.facebook),
+              _PlatformFilterOption('Instagram', _selectedPlatformFilter == 'Instagram', Icons.photo_camera_rounded),
+              _PlatformFilterOption('Pinterest', _selectedPlatformFilter == 'Pinterest', Icons.push_pin),
               const Gap(16),
               Divider(color: Colors.grey[300], thickness: 1),
               const Gap(16),
@@ -805,9 +911,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   ),
                 ),
               ),
-              _FilterOption('Scheduled', _selectedFilter == 'Scheduled', Icons.schedule_rounded),
-              _FilterOption('Posted', _selectedFilter == 'Posted', Icons.check_circle_rounded),
-              _FilterOption('Draft', _selectedFilter == 'Draft', Icons.drafts_rounded),
+              _StatusFilterOption('All', _selectedStatusFilter == 'All', Icons.select_all),
+              _StatusFilterOption('Scheduled', _selectedStatusFilter == 'Scheduled', Icons.schedule_rounded),
+              _StatusFilterOption('Posted', _selectedStatusFilter == 'Posted', Icons.check_circle_rounded),
             ],
           ),
         ),
@@ -828,14 +934,72 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     );
   }
 
-  Widget _FilterOption(String label, bool isSelected, IconData icon) {
+  Widget _PlatformFilterOption(String label, bool isSelected, IconData icon) {
     return InkWell(
       onTap: () {
         setState(() {
-          _selectedFilter = label;
+          _selectedPlatformFilter = label;
         });
         Navigator.pop(context);
-        _loadPosts(); // Reload posts with new filter
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.brandBlue.withOpacity(0.1) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? AppColors.brandBlue.withOpacity(0.3) : Colors.transparent,
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: isSelected 
+                  ? AppColors.brandBlue.withOpacity(0.15) 
+                  : Colors.grey[100],
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                icon,
+                size: 20,
+                color: isSelected ? AppColors.brandBlue : Colors.grey[600],
+              ),
+            ),
+            const Gap(12),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: isSelected ? AppColors.brandBlue : Colors.black87,
+                ),
+              ),
+            ),
+            if (isSelected)
+              Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.brandBlue,
+                size: 22,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _StatusFilterOption(String label, bool isSelected, IconData icon) {
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _selectedStatusFilter = label;
+        });
+        Navigator.pop(context);
       },
       borderRadius: BorderRadius.circular(12),
       child: Container(
@@ -891,11 +1055,22 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
 class _PostItem extends StatelessWidget {
   final Map<String, dynamic> post;
+  final bool showDate;
 
-  const _PostItem({required this.post});
+  const _PostItem({required this.post, this.showDate = false});
+
+  bool get _isVideo {
+    final mediaUrl = post['mediaUrl'] as String?;
+    if (mediaUrl == null) return false;
+    final url = mediaUrl.toLowerCase();
+    return url.endsWith('.mp4') || url.endsWith('.mov') || url.endsWith('.avi') || url.endsWith('.mkv');
+  }
 
   @override
   Widget build(BuildContext context) {
+    final mediaUrl = post['mediaUrl'] as String?;
+    final hasMedia = mediaUrl != null && mediaUrl.isNotEmpty;
+    
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -916,7 +1091,7 @@ class _PostItem extends StatelessWidget {
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
+              gradient: hasMedia ? null : LinearGradient(
                 colors: [
                   AppColors.brandBlue,
                   const Color(0xFFB429F9),
@@ -924,6 +1099,7 @@ class _PostItem extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
+              color: hasMedia ? Colors.grey[200] : null,
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
@@ -933,11 +1109,46 @@ class _PostItem extends StatelessWidget {
                 ),
               ],
             ),
-            child: const Icon(
-              Icons.photo_library_rounded,
-              color: Colors.white,
-              size: 26,
-            ),
+            clipBehavior: Clip.hardEdge,
+            child: hasMedia
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(
+                        mediaUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  AppColors.brandBlue.withOpacity(0.3),
+                                  const Color(0xFFB429F9).withOpacity(0.3),
+                                ],
+                              ),
+                            ),
+                            child: const Icon(Icons.image, color: Colors.white, size: 28),
+                          );
+                        },
+                      ),
+                      if (_isVideo)
+                        Container(
+                          color: Colors.black.withOpacity(0.3),
+                          child: const Center(
+                            child: Icon(
+                              Icons.play_circle_outline,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                    ],
+                  )
+                : const Icon(
+                    Icons.photo_library_rounded,
+                    color: Colors.white,
+                    size: 26,
+                  ),
           ),
           const Gap(14),
           Expanded(
@@ -966,10 +1177,10 @@ class _PostItem extends StatelessWidget {
                 const Gap(6),
                 Row(
                   children: [
-                    Icon(Icons.access_time_rounded, size: 14, color: Colors.grey[500]),
+                    Icon(Icons.calendar_today_rounded, size: 13, color: Colors.grey[500]),
                     const Gap(4),
                     Text(
-                      post['time'],
+                      showDate ? '${post['date']} • ${post['time']}' : post['time'],
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,

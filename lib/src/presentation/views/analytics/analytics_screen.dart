@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
+import 'package:social_stream_next/src/core/utils/timezone_helper.dart';
 import 'package:social_stream_next/src/data/services/analytics_service.dart';
 
 class AnalyticsScreen extends StatefulWidget {
@@ -413,15 +414,50 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
             const Gap(24),
 
             // Platform Insights Grid
-            const Text(
-              'Key Metrics',
-              style: TextStyle(
+            Text(
+              platformName.toLowerCase() == 'pinterest' ? 'Under Implementation' : 'Key Metrics',
+              style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const Gap(12),
-            _buildMetricsGrid(metrics.insights, color),
+            if (platformName.toLowerCase() != 'pinterest')
+              _buildMetricsGrid(metrics.insights, color)
+            else
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.grey[100],
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey[300]!),
+                ),
+                child: Center(
+                  child: Column(
+                    children: [
+                      Icon(Icons.construction, size: 48, color: Colors.grey[400]),
+                      const Gap(12),
+                      Text(
+                        'Pinterest analytics coming soon',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.grey[600],
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const Gap(4),
+                      Text(
+                        'We\'re working on integrating Pinterest analytics',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey[500],
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             const Gap(24),
 
             // Recent Posts
@@ -435,6 +471,32 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
               ),
               const Gap(12),
               ...metrics.recentPosts.map((post) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _buildPostCard(post, color),
+                );
+              }).toList(),
+            ] else if (metrics.recentMedia != null && (metrics.recentMedia as List).isNotEmpty) ...[
+              // Handle Instagram's recentMedia
+              const Text(
+                'Recent Posts',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Gap(12),
+              ...(metrics.recentMedia as List).map((media) {
+                // Convert Instagram media format to post format
+                final post = {
+                  'message': media['caption'],
+                  'title': media['caption'],
+                  'createdTime': media['timestamp'],
+                  'timestamp': media['timestamp'],
+                  'likes': media['likes'] ?? media['like_count'] ?? 0,
+                  'comments': media['comments'] ?? media['comments_count'] ?? 0,
+                  'shares': 0,
+                };
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: _buildPostCard(post, color),
@@ -642,7 +704,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
               const Gap(12),
               Expanded(
                 child: Text(
-                  _formatInsightKey(post['createdTime']?.toString() ?? 'Post'),
+                  _formatPostTime(post['createdTime']?.toString() ?? post['timestamp']?.toString()),
                   style: TextStyle(
                     fontSize: 12,
                     color: Colors.grey[600],
@@ -831,6 +893,36 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         .join(' ');
   }
 
+  String _formatPostTime(String? dateString) {
+    if (dateString == null || dateString.isEmpty) return 'Unknown time';
+    try {
+      final date = TimezoneHelper.parseFromServer(dateString);
+      final now = TimezoneHelper.now();
+      final difference = now.difference(date);
+
+      if (difference.inDays == 0) {
+        // Today - show time
+        final hour = date.hour > 12 ? date.hour - 12 : date.hour;
+        final period = date.hour >= 12 ? 'PM' : 'AM';
+        return 'Today at $hour:${date.minute.toString().padLeft(2, '0')} $period';
+      } else if (difference.inDays == 1) {
+        // Yesterday
+        final hour = date.hour > 12 ? date.hour - 12 : date.hour;
+        final period = date.hour >= 12 ? 'PM' : 'AM';
+        return 'Yesterday at $hour:${date.minute.toString().padLeft(2, '0')} $period';
+      } else if (difference.inDays < 7) {
+        // This week
+        final days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        return days[date.weekday - 1];
+      } else {
+        // Older - show date
+        return '${date.day}/${date.month}/${date.year}';
+      }
+    } catch (e) {
+      return dateString;
+    }
+  }
+
   // New UI widgets
   Widget _buildHeroStatCard(
     String label,
@@ -975,6 +1067,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     );
   }
 
+  void _navigateToPlatformTab(int tabIndex) {
+    _tabController.animateTo(tabIndex);
+  }
+
   Widget _buildEnhancedPlatformCard(
     String platform,
     Map<String, dynamic> platformData,
@@ -984,123 +1080,131 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
 
     Color color;
     IconData icon;
+    int tabIndex;
     switch (platform.toLowerCase()) {
       case 'facebook':
         color = const Color(0xFF1877F2);
         icon = Icons.facebook;
+        tabIndex = 1;
         break;
       case 'instagram':
         color = const Color(0xFFE4405F);
         icon = Icons.camera_alt;
+        tabIndex = 2;
         break;
       case 'pinterest':
         color = const Color(0xFFE60023);
         icon = Icons.push_pin;
+        tabIndex = 3;
         break;
       default:
         color = Colors.grey;
         icon = Icons.public;
+        tabIndex = 0;
     }
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.2)),
-        boxShadow: [
-          BoxShadow(
-            color: color.withOpacity(0.1),
-            blurRadius: 15,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [color.withOpacity(0.8), color],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+    return GestureDetector(
+      onTap: () => _navigateToPlatformTab(tabIndex),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withOpacity(0.2)),
+          boxShadow: [
+            BoxShadow(
+              color: color.withOpacity(0.1),
+              blurRadius: 15,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [color.withOpacity(0.8), color],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  child: Icon(icon, color: Colors.white, size: 24),
                 ),
-                child: Icon(icon, color: Colors.white, size: 24),
-              ),
-              const Gap(12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      platform.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: color,
-                        letterSpacing: 0.5,
+                const Gap(12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        platform.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: color,
+                          letterSpacing: 0.5,
+                        ),
                       ),
-                    ),
-                    Text(
-                      accountName,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[600],
+                      Text(
+                        accountName,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey[600],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Icon(Icons.chevron_right, color: Colors.grey[400]),
-            ],
-          ),
-          const Gap(16),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: metrics.entries.map((entry) {
-              return Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: color.withOpacity(0.1)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _formatInsightKey(entry.key),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[700],
-                        fontWeight: FontWeight.w500,
+                Icon(Icons.chevron_right, color: Colors.grey[400]),
+              ],
+            ),
+            const Gap(16),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: metrics.entries.map((entry) {
+                return Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: color.withOpacity(0.1)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _formatInsightKey(entry.key),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey[700],
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
-                    const Gap(6),
-                    Text(
-                      _formatNumber(entry.value),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: color,
+                      const Gap(6),
+                      Text(
+                        _formatNumber(entry.value),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: color,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
-        ],
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ),
       ),
     );
   }
