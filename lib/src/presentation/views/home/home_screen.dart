@@ -1468,7 +1468,8 @@ class _NotificationsPreviewSection extends ConsumerWidget {
   String _formatActivityTime(String? dateString) {
     if (dateString == null) return 'Unknown';
     try {
-      final activityDate = TimezoneHelper.parseFromServer(dateString);
+      // getRelativeTime converts to Pakistan time itself, so pass the raw server time
+      final activityDate = DateTime.parse(dateString);
       return TimezoneHelper.getRelativeTime(activityDate);
     } catch (e) {
       return dateString;

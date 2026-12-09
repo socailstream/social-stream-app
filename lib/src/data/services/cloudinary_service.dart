@@ -3,7 +3,7 @@ import 'package:http_parser/http_parser.dart' show MediaType;
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:social_stream_next/src/core/config/env_config.dart';
 
@@ -11,15 +11,8 @@ import 'package:social_stream_next/src/core/config/env_config.dart';
 class CloudinaryService {
   // Get base URL for upload endpoints
   static String get baseUrl {
-    if (kIsWeb) {
-      return 'http://localhost:5000';
-    } else if (defaultTargetPlatform == TargetPlatform.android) {
-      return EnvConfig.BaseUrl;
-    } else if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'http://localhost:5000';
-    } else {
-      return 'http://192.168.1.100:5000';
-    }
+    // Same backend on every platform: BASE_URL from .env
+    return EnvConfig.BaseUrl;
   }
 
   Future<String?> _getAuthToken() async {

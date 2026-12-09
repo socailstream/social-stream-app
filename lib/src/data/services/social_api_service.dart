@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:http/http.dart' as http;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:social_stream_next/src/core/utils/timezone_helper.dart';
@@ -50,20 +49,8 @@ class ConnectedAccount {
 class SocialApiService {
   // Automatically detect platform and use correct URL
   static String get baseUrl {
-    if (kIsWeb) {
-      // Web - use localhost or same origin
-      return 'http://localhost:5000/api/social';
-    } else if (defaultTargetPlatform == TargetPlatform.android) {
-      // Android Emulator - use URL from env
-      return '${EnvConfig.BaseUrl}/api/social';
-    } else if (defaultTargetPlatform == TargetPlatform.iOS) {
-      // iOS Simulator
-      return 'http://localhost:5000/api/social';
-    } else {
-      // For real devices, update this with your computer's IP
-      // Find your IP: ipconfig (Windows) or ifconfig (Mac/Linux)
-      return 'http://192.168.1.100:5000/api/social';
-    }
+    // Same backend on every platform: BASE_URL from .env
+    return '${EnvConfig.BaseUrl}/api/social';
   }
   
   Future<String?> _getAuthToken() async {
