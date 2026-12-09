@@ -902,12 +902,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
 
       if (difference.inDays == 0) {
         // Today - show time
-        final hour = date.hour > 12 ? date.hour - 12 : date.hour;
+        final hour = TimezoneHelper.hour12(date.hour);
         final period = date.hour >= 12 ? 'PM' : 'AM';
         return 'Today at $hour:${date.minute.toString().padLeft(2, '0')} $period';
       } else if (difference.inDays == 1) {
         // Yesterday
-        final hour = date.hour > 12 ? date.hour - 12 : date.hour;
+        final hour = TimezoneHelper.hour12(date.hour);
         final period = date.hour >= 12 ? 'PM' : 'AM';
         return 'Yesterday at $hour:${date.minute.toString().padLeft(2, '0')} $period';
       } else if (difference.inDays < 7) {

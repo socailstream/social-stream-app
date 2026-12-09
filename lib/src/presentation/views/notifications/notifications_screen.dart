@@ -266,8 +266,7 @@ class _NotificationCard extends StatelessWidget {
   String _formatTime(String? dateString) {
     if (dateString == null) return 'Unknown';
     try {
-      // getRelativeTime converts to Pakistan time itself, so pass the raw server time
-      final date = DateTime.parse(dateString);
+      final date = TimezoneHelper.parseFromServer(dateString);
       return TimezoneHelper.getRelativeTime(date);
     } catch (e) {
       return dateString;
@@ -278,7 +277,10 @@ class _NotificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = notification['type']?.toString() ?? 'notification';
     final title = notification['title']?.toString() ?? 'Notification';
-    final description = notification['description']?.toString() ?? '';
+    // Scheduled time is formatted here so it shows in the phone's timezone
+    final description = notification['scheduledDate'] != null
+        ? 'Scheduled for ${TimezoneHelper.formatDisplay(TimezoneHelper.parseFromServer(notification['scheduledDate'].toString()))}'
+        : notification['description']?.toString() ?? '';
     final time = _formatTime(notification['time']?.toString());
     final isUnread = notification['isUnread'] == true;
     final color = _getColorForType(type);
@@ -428,7 +430,7 @@ class _NotificationDetailSheet extends StatelessWidget {
       final now = TimezoneHelper.now();
       final difference = now.difference(date);
 
-      final hour = date.hour > 12 ? date.hour - 12 : date.hour;
+      final hour = TimezoneHelper.hour12(date.hour);
       final minute = date.minute.toString().padLeft(2, '0');
       final period = date.hour >= 12 ? 'PM' : 'AM';
 
@@ -474,7 +476,10 @@ class _NotificationDetailSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = notification['type']?.toString() ?? 'notification';
     final title = notification['title']?.toString() ?? 'Notification';
-    final description = notification['description']?.toString() ?? '';
+    // Scheduled time is formatted here so it shows in the phone's timezone
+    final description = notification['scheduledDate'] != null
+        ? 'Scheduled for ${TimezoneHelper.formatDisplay(TimezoneHelper.parseFromServer(notification['scheduledDate'].toString()))}'
+        : notification['description']?.toString() ?? '';
     final time = _formatTime(notification['time']?.toString());
     final platforms = (notification['platforms'] as List?)?.cast<String>() ?? [];
     final color = _getColorForType(type);

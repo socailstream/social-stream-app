@@ -1,53 +1,32 @@
 import 'package:intl/intl.dart';
 
-/// Helper class for handling Pakistan timezone (PKT - UTC+5)
+/// Helper for showing times in the phone's own timezone.
+/// The server stores UTC; everything shown to the user is converted to local time.
 class TimezoneHelper {
-  // Pakistan Standard Time is UTC+5
-  static const int _pakistanOffsetHours = 5;
-  static const Duration _pakistanOffset = Duration(hours: _pakistanOffsetHours);
-
-  /// Get current time in Pakistan timezone
+  /// Current time in the phone's timezone
   static DateTime now() {
-    final utcNow = DateTime.now().toUtc();
-    return utcNow.add(_pakistanOffset);
+    return DateTime.now();
   }
 
-  /// Convert a DateTime to Pakistan timezone
-  static DateTime toPakistanTime(DateTime dateTime) {
-    final utc = dateTime.toUtc();
-    return utc.add(_pakistanOffset);
+  /// Convert a DateTime to the phone's timezone
+  static DateTime toLocalTime(DateTime dateTime) {
+    return dateTime.toLocal();
   }
 
-  /// Convert Pakistan time to UTC
-  static DateTime toUtc(DateTime pakistanTime) {
-    return pakistanTime.subtract(_pakistanOffset);
+  /// Convert local time to UTC
+  static DateTime toUtc(DateTime localTime) {
+    return localTime.toUtc();
   }
 
-  /// Parse an ISO date string from server (which is in UTC)
-  /// and convert it to Pakistan timezone for display
+  /// Parse an ISO date string from the server (UTC) into the phone's timezone
   static DateTime parseFromServer(String isoDate) {
-    // Parse the ISO string - DateTime.parse handles timezone suffixes correctly
-    final parsedDate = DateTime.parse(isoDate);
-    
-    // Check if the date string represents UTC time
-    // UTC dates from server will have 'Z' suffix or explicit timezone offset like +00:00
-    final isUtc = isoDate.endsWith('Z') || 
-                  RegExp(r'[+-]\d{2}:\d{2}$').hasMatch(isoDate) ||
-                  isoDate.contains('T'); // ISO 8601 format indicator
-    
-    if (isUtc) {
-      // Convert from UTC to Pakistan time (UTC+5)
-      return parsedDate.toUtc().add(_pakistanOffset);
-    }
-    
-    // For non-UTC dates, return as-is (assume already in target timezone)
-    return parsedDate;
+    // DateTime.parse reads the 'Z' / offset suffix; toLocal converts to phone time
+    return DateTime.parse(isoDate).toLocal();
   }
 
-  /// Format a DateTime in Pakistan timezone
+  /// Format a DateTime in the phone's timezone
   static String format(DateTime dateTime, String pattern) {
-    final pakistanTime = toPakistanTime(dateTime);
-    return DateFormat(pattern).format(pakistanTime);
+    return DateFormat(pattern).format(dateTime.toLocal());
   }
 
   /// Format with default pattern (yyyy-MM-dd HH:mm)
@@ -72,9 +51,7 @@ class TimezoneHelper {
 
   /// Get relative time string (e.g., "2 hours ago", "Just now")
   static String getRelativeTime(DateTime dateTime) {
-    final pakistanTime = toPakistanTime(dateTime);
-    final currentTime = now();
-    final difference = currentTime.difference(pakistanTime);
+    final difference = now().difference(dateTime);
 
     if (difference.inSeconds < 60) {
       return 'Just now';
@@ -92,33 +69,39 @@ class TimezoneHelper {
     }
   }
 
-  /// Check if date is today in Pakistan timezone
+  /// Check if date is today in the phone's timezone
   static bool isToday(DateTime dateTime) {
-    final pakistanTime = toPakistanTime(dateTime);
+    final local = dateTime.toLocal();
     final today = now();
-    return pakistanTime.year == today.year &&
-        pakistanTime.month == today.month &&
-        pakistanTime.day == today.day;
+    return local.year == today.year &&
+        local.month == today.month &&
+        local.day == today.day;
   }
 
-  /// Check if date is tomorrow in Pakistan timezone
+  /// Check if date is tomorrow in the phone's timezone
   static bool isTomorrow(DateTime dateTime) {
-    final pakistanTime = toPakistanTime(dateTime);
+    final local = dateTime.toLocal();
     final tomorrow = now().add(const Duration(days: 1));
-    return pakistanTime.year == tomorrow.year &&
-        pakistanTime.month == tomorrow.month &&
-        pakistanTime.day == tomorrow.day;
+    return local.year == tomorrow.year &&
+        local.month == tomorrow.month &&
+        local.day == tomorrow.day;
   }
 
-  /// Get start of day in Pakistan timezone
+  /// Get start of day in the phone's timezone
   static DateTime startOfDay([DateTime? dateTime]) {
-    final date = dateTime != null ? toPakistanTime(dateTime) : now();
+    final date = dateTime != null ? dateTime.toLocal() : now();
     return DateTime(date.year, date.month, date.day);
   }
 
-  /// Get end of day in Pakistan timezone
+  /// Get end of day in the phone's timezone
   static DateTime endOfDay([DateTime? dateTime]) {
-    final date = dateTime != null ? toPakistanTime(dateTime) : now();
+    final date = dateTime != null ? dateTime.toLocal() : now();
     return DateTime(date.year, date.month, date.day, 23, 59, 59, 999);
+  }
+
+  /// Hour on a 12-hour clock: 0 -> 12, 13 -> 1
+  static int hour12(int hour) {
+    final h = hour % 12;
+    return h == 0 ? 12 : h;
   }
 }
