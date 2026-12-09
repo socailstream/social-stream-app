@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:http/http.dart' as http;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:social_stream_next/src/core/config/env_config.dart';
@@ -60,15 +59,8 @@ class PlatformMetrics {
 class AnalyticsService {
   // Automatically detect platform and use correct URL
   static String get baseUrl {
-    if (kIsWeb) {
-      return 'http://localhost:5000/api/analytics';
-    } else if (defaultTargetPlatform == TargetPlatform.android) {
-      return '${EnvConfig.BaseUrl}/api/analytics';
-    } else if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'http://localhost:5000/api/analytics';
-    } else {
-      return 'http://192.168.1.100:5000/api/analytics';
-    }
+    // Same backend on every platform: BASE_URL from .env
+    return '${EnvConfig.BaseUrl}/api/analytics';
   }
 
   Future<String?> _getAuthToken() async {
