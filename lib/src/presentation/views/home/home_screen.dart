@@ -219,7 +219,7 @@ class _SummarySection extends StatelessWidget {
           DateTime(nextPostTime.year, nextPostTime.month, nextPostTime.day);
 
       final hour =
-          nextPostTime.hour > 12 ? nextPostTime.hour - 12 : nextPostTime.hour;
+          TimezoneHelper.hour12(nextPostTime.hour);
       final minute = nextPostTime.minute.toString().padLeft(2, '0');
       final period = nextPostTime.hour >= 12 ? 'PM' : 'AM';
 
@@ -630,9 +630,7 @@ class _ScheduledPostsSection extends StatelessWidget {
       final postDay =
           DateTime(scheduledDate.year, scheduledDate.month, scheduledDate.day);
 
-      final hour = scheduledDate.hour > 12
-          ? scheduledDate.hour - 12
-          : scheduledDate.hour;
+      final hour = TimezoneHelper.hour12(scheduledDate.hour);
       final minute = scheduledDate.minute.toString().padLeft(2, '0');
       final period = scheduledDate.hour >= 12 ? 'PM' : 'AM';
 
@@ -1468,8 +1466,7 @@ class _NotificationsPreviewSection extends ConsumerWidget {
   String _formatActivityTime(String? dateString) {
     if (dateString == null) return 'Unknown';
     try {
-      // getRelativeTime converts to Pakistan time itself, so pass the raw server time
-      final activityDate = DateTime.parse(dateString);
+      final activityDate = TimezoneHelper.parseFromServer(dateString);
       return TimezoneHelper.getRelativeTime(activityDate);
     } catch (e) {
       return dateString;
@@ -1571,7 +1568,10 @@ class _NotificationsPreviewSection extends ConsumerWidget {
             ...activities.take(3).map((activity) {
               final type = activity['type']?.toString() ?? 'notification';
               final title = activity['title']?.toString() ?? 'Activity';
-              final description = activity['description']?.toString() ?? '';
+              // Scheduled time is formatted here so it shows in the phone's timezone
+              final description = activity['scheduledDate'] != null
+                  ? 'Scheduled for ${TimezoneHelper.formatDisplay(TimezoneHelper.parseFromServer(activity['scheduledDate'].toString()))}'
+                  : activity['description']?.toString() ?? '';
               final time = _formatActivityTime(activity['time']?.toString());
               final isUnread = activity['isUnread'] == true;
 

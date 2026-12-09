@@ -1277,6 +1277,14 @@ class _AddPostScreenState extends ConsumerState<AddPostScreen> {
       return;
     }
 
+    // Instagram only accepts posts with an image or video
+    if (selectedPlatforms.contains('instagram') &&
+        _selectedMedia == null &&
+        _draftMediaUrl == null) {
+      _showError('Instagram needs an image or video. Add media or unselect Instagram.');
+      return;
+    }
+
     // Show loading dialog
     showDialog(
       context: context,
@@ -1291,6 +1299,11 @@ class _AddPostScreenState extends ConsumerState<AddPostScreen> {
                 CircularProgressIndicator(),
                 Gap(16),
                 Text('Publishing your post...'),
+                Gap(4),
+                Text(
+                  'Videos can take a few minutes',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
               ],
             ),
           ),
@@ -1372,6 +1385,11 @@ class _AddPostScreenState extends ConsumerState<AddPostScreen> {
             return; // User cancelled
           }
 
+          if (selectedPlatforms.contains('instagram')) {
+            _showError('Instagram needs an image or video, so it cannot be posted without media.');
+            return;
+          }
+
           // Continue without media - show loading again
           if (!mounted) return;
           showDialog(
@@ -1439,7 +1457,9 @@ class _AddPostScreenState extends ConsumerState<AddPostScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(result['message'] ?? 'Your post has been scheduled'),
+                  Text(scheduledDateTime != null
+                      ? 'Post scheduled for ${TimezoneHelper.formatDisplay(scheduledDateTime)}'
+                      : (result['message'] ?? 'Your post has been scheduled')),
                   const Gap(16),
                   const Text(
                     'The post will be automatically published at the scheduled time.',
@@ -2003,7 +2023,7 @@ class _AddPostScreenState extends ConsumerState<AddPostScreen> {
                                           const Gap(4),
                                           Text(
                                             createdAt != null
-                                                ? '${createdAt.day}/${createdAt.month}/${createdAt.year} at ${createdAt.hour > 12 ? createdAt.hour - 12 : createdAt.hour}:${createdAt.minute.toString().padLeft(2, '0')} ${createdAt.hour >= 12 ? 'PM' : 'AM'}'
+                                                ? '${createdAt.day}/${createdAt.month}/${createdAt.year} at ${TimezoneHelper.hour12(createdAt.hour)}:${createdAt.minute.toString().padLeft(2, '0')} ${createdAt.hour >= 12 ? 'PM' : 'AM'}'
                                                 : 'Unknown date',
                                             style: TextStyle(
                                               fontSize: 12,

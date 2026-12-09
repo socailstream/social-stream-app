@@ -797,7 +797,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         postDate = TimezoneHelper.now();
       }
       
-      final hour = postDate.hour > 12 ? postDate.hour - 12 : postDate.hour;
+      final hour = TimezoneHelper.hour12(postDate.hour);
       final minute = postDate.minute.toString().padLeft(2, '0');
       final period = postDate.hour >= 12 ? 'PM' : 'AM';
       

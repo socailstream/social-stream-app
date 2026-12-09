@@ -243,9 +243,11 @@ class SocialApiService {
         headers: _getHeaders(token),
         body: json.encode(body),
       ).timeout(
-        const Duration(seconds: 30),
+        // Instagram videos are processed before publishing; the server waits up to ~3 minutes
+        const Duration(minutes: 4),
         onTimeout: () {
-          throw Exception('Request timeout - posting may take some time');
+          throw Exception(
+              'Still publishing. Check Home in a few minutes before posting again, so it is not posted twice.');
         },
       );
 
