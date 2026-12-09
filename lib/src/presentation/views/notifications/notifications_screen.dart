@@ -266,7 +266,8 @@ class _NotificationCard extends StatelessWidget {
   String _formatTime(String? dateString) {
     if (dateString == null) return 'Unknown';
     try {
-      final date = TimezoneHelper.parseFromServer(dateString);
+      // getRelativeTime converts to Pakistan time itself, so pass the raw server time
+      final date = DateTime.parse(dateString);
       return TimezoneHelper.getRelativeTime(date);
     } catch (e) {
       return dateString;
